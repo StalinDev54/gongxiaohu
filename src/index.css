@@ -2,9 +2,9 @@
 
 @layer base {
   :root {
-    --font-display: 'Plus Jakarta Sans', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Noto Sans SC', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   html,
@@ -16,6 +16,8 @@
     padding: 0;
     background-color: #ffffff;
     color: #1c1c1e;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
   }
 
@@ -47,4 +49,265 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ==================== CLEAN iOS-STYLE MARKDOWN (#write) ==================== */
+#write {
+  max-width: 860px;
+  margin: 0 auto;
+  background-color: #ffffff;
+  padding: 28px 32px 84px;
+  word-break: normal;
+  word-wrap: break-word;
+  line-height: 1.8;
+  font-size: 15.5px;
+  color: #1c1c1e;
+}
+
+@media screen and (max-width: 640px) {
+  #write {
+    max-width: 100%;
+    padding: 20px 18px 64px;
+    font-size: 15px;
+    line-height: 1.78;
+  }
+}
+
+.policy-section {
+  display: none;
+}
+
+.policy-section.active {
+  display: block;
+}
+
+/* Document H1 Title */
+#write h1 {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.28;
+  color: #1c1c1e;
+  margin: 4px 0 16px;
+  letter-spacing: -0.02em;
+}
+
+@media screen and (max-width: 640px) {
+  #write h1 {
+    font-size: 25px;
+  }
+}
+
+/* Section Heading H2 (Clean bold black like Image 2) */
+#write h2 {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.38;
+  color: #1c1c1e;
+  margin: 34px 0 14px;
+  letter-spacing: -0.015em;
+}
+
+@media screen and (max-width: 640px) {
+  #write h2 {
+    font-size: 19.5px;
+  }
+}
+
+/* Sub-heading H3 (Clean bold black like Image 2) */
+#write h3 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #1c1c1e;
+  margin: 22px 0 10px;
+}
+
+/* Paragraphs */
+#write p {
+  margin: 12px 0;
+  color: #2c2c2e;
+  font-size: 15.5px;
+  line-height: 1.8;
+}
+
+#write strong {
+  color: #1c1c1e;
+  font-weight: 700;
+}
+
+/* iOS Soft Rounded Gray Card for Blockquote (>), matching Image 2 */
+#write .highlight-card,
+#write blockquote {
+  background-color: #f3f3f5;
+  border: none;
+  padding: 18px 22px;
+  margin: 20px 0 26px;
+  border-radius: 14px;
+  font-size: 15px;
+  color: #2c2c2e;
+}
+
+@media screen and (max-width: 640px) {
+  #write .highlight-card,
+  #write blockquote {
+    padding: 16px 18px;
+    margin: 16px 0 22px;
+    border-radius: 13px;
+    font-size: 14.5px;
+  }
+}
+
+#write .highlight-card p,
+#write blockquote p {
+  margin: 6px 0;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #2c2c2e;
+}
+
+@media screen and (max-width: 640px) {
+  #write .highlight-card p,
+  #write blockquote p {
+    font-size: 14.5px;
+    line-height: 1.72;
+  }
+}
+
+#write .highlight-card p:first-child,
+#write blockquote p:first-child {
+  margin-top: 0;
+}
+
+#write .highlight-card p:last-child,
+#write blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Lists (Clean standard black bullets like Image 2) */
+#write ul {
+  margin: 10px 0 18px 22px;
+  padding: 0;
+  list-style-type: disc;
+  color: #2c2c2e;
+}
+
+@media screen and (max-width: 640px) {
+  #write ul {
+    margin: 10px 0 18px 18px;
+  }
+}
+
+#write ul li {
+  margin: 8px 0;
+  line-height: 1.78;
+  font-size: 15px;
+}
+
+@media screen and (max-width: 640px) {
+  #write ul li {
+    font-size: 14.5px;
+    line-height: 1.74;
+  }
+}
+
+#write ul li::marker {
+  color: #1c1c1e;
+}
+
+/* Inline Code */
+#write code {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 500;
+  background-color: #f3f3f5;
+  color: #1c1c1e;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+#write hr {
+  border: none;
+  border-top: 1px solid #e5e5ea;
+  margin: 32px 0;
+}
+
+/* iOS Grouped Table (.prohibit-table) */
+#write .table-wrap {
+  margin: 18px 0 24px;
+  border-radius: 14px;
+  border: 1px solid #e5e5ea;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background-color: #ffffff;
+}
+
+#write .prohibit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+#write .prohibit-table th,
+#write .prohibit-table td {
+  padding: 13px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #efeff4;
+  line-height: 1.7;
+}
+
+@media screen and (max-width: 640px) {
+  #write .prohibit-table {
+    font-size: 13px;
+  }
+
+  #write .prohibit-table th,
+  #write .prohibit-table td {
+    padding: 10px 11px;
+    line-height: 1.62;
+  }
+}
+
+#write .prohibit-table th {
+  background-color: #f6f6f8;
+  color: #1c1c1e;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+@media screen and (max-width: 640px) {
+  #write .prohibit-table th {
+    font-size: 12.5px;
+  }
+}
+
+#write .prohibit-table td + td,
+#write .prohibit-table th + th {
+  border-left: 1px solid #efeff4;
+}
+
+#write .prohibit-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Signature Footer Block */
+#write .sign-block {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid #e5e5ea;
+  text-align: right;
+  color: #636366;
+  font-size: 14px;
+}
+
+#write .sign-block p {
+  text-align: right;
+  margin: 3px 0;
+  color: #636366;
+}
+
+#write .sign-block .sign-team {
+  font-weight: 700;
+  font-size: 16px;
+  color: #1c1c1e;
 }

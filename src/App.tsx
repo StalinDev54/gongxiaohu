@@ -14,11 +14,14 @@ import {
   Package,
   QrCode,
   Share,
+  ShieldCheck,
   Sparkles,
   Tag,
   User,
   X
 } from 'lucide-react';
+
+type PageView = 'home' | 'releases' | 'terms' | 'privacy';
 
 const LOGO_URL = 'https://wework.qpic.cn/wwpic3az/121013_b5N-cfkWQ6CtmCI_1792308181/0';
 const LOGO_FALLBACK_URL = '/blog-assets/logo_official.png';
@@ -249,7 +252,8 @@ const REVIEWS: ReviewItem[] = [
     author: '计科24级同学',
     date: '昨天',
     rating: 5,
-    content: '以前坐阶梯教室后排每次扫雨课堂动态码都要放大对焦半天，现在打开工小湖直接秒进班，顶栏就能看到上课状态，230页的计网PPT划起来完全不卡。'
+    content:
+      '以前坐阶梯教室后排每次扫雨课堂动态码都要放大对焦半天，现在打开工小湖直接秒进班，顶栏就能看到上课状态，230页的计网PPT划起来完全不卡。'
   },
   {
     id: 'r2',
@@ -257,7 +261,8 @@ const REVIEWS: ReviewItem[] = [
     author: '软工在读生',
     date: '3天前',
     rating: 5,
-    content: '官方网页端倒计时一到直接弹遮罩锁死输入框，好几次主观题刚算完没来得及交。工小湖不仅实时存草稿，还能上传9张解题草稿图、支持超时补交，安全感拉满。'
+    content:
+      '官方网页端倒计时一到直接弹遮罩锁死输入框，好几次主观题刚算完没来得及交。工小湖不仅实时存草稿，还能上传9张解题草稿图、支持超时补交，安全感拉满。'
   },
   {
     id: 'r3',
@@ -265,22 +270,32 @@ const REVIEWS: ReviewItem[] = [
     author: '湖工早八人',
     date: '本周',
     rating: 5,
-    content: '把课件和习题拆成两个独立栏位真的太清爽了，老师发题的时候底部弹出小卡片点一下就交卷，一点都不耽误看正在讲的PPT。'
+    content:
+      '把课件和习题拆成两个独立栏位真的太清爽了，老师发题的时候底部弹出小卡片点一下就交卷，一点都不耽误看正在讲的PPT。'
   }
 ];
+
+function getViewFromLocation(): PageView {
+  const params = new URLSearchParams(window.location.search);
+  const queryTab = (params.get('tab') || params.get('type') || '').toLowerCase();
+  if (queryTab === 'terms') return 'terms';
+  if (queryTab === 'privacy') return 'privacy';
+  if (queryTab === 'releases' || queryTab === 'changelog') return 'releases';
+
+  const hash = window.location.hash.replace('#', '').toLowerCase();
+  if (hash === 'releases' || hash === 'changelog') return 'releases';
+  if (hash === 'terms') return 'terms';
+  if (hash === 'privacy') return 'privacy';
+  return 'home';
+}
 
 export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Page view state: 'home' (App Store detail page) | 'releases' (Release History / Changelog page)
-  const [pageView, setPageView] = useState<'home' | 'releases'>(() =>
-    window.location.hash === '#releases' ? 'releases' : 'home'
-  );
-
-  // Sticky top bar state on scroll
+  const [pageView, setPageView] = useState<PageView>(getViewFromLocation);
   const [showStickyBar, setShowStickyBar] = useState(false);
 
-  // Horizontal drag-to-scroll state (when carousel is scrollable on small screens)
+  // Horizontal drag-to-scroll state
   const [isDragging, setIsDragging] = useState(false);
   const [startX, setStartX] = useState(0);
   const [scrollLeftStart, setScrollLeftStart] = useState(0);
@@ -293,15 +308,18 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      if (window.location.hash === '#releases') {
-        setPageView('releases');
+      const nextView = getViewFromLocation();
+      setPageView(nextView);
+      if (nextView !== 'home') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        setPageView('home');
       }
     };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('popstate', onHashChange);
+    };
   }, []);
 
   const openReleasesPage = () => {
@@ -310,9 +328,15 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const closeReleasesPage = () => {
+  const openPolicyPage = (tab: 'terms' | 'privacy') => {
+    setPageView(tab);
+    window.history.pushState(null, '', `#${tab}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const closeSubPage = () => {
     setPageView('home');
-    if (window.location.hash === '#releases') {
+    if (window.location.hash) {
       window.history.pushState(null, '', window.location.pathname);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -388,8 +412,8 @@ export default function App() {
   };
 
   const handleTopBack = () => {
-    if (pageView === 'releases') {
-      closeReleasesPage();
+    if (pageView !== 'home') {
+      closeSubPage();
       return;
     }
     if (window.history.length > 1) {
@@ -404,303 +428,765 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full bg-white text-[#1C1C1E] antialiased selection:bg-[#007AFF] selection:text-white pb-14">
-      {/* ==================== STICKY COMPACT HEADER ON SCROLL ==================== */}
-      <div
-        className={`fixed top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E5E5EA] transition-all duration-200 ${
-          showStickyBar
-            ? 'translate-y-0 opacity-100'
-            : '-translate-y-full opacity-0 pointer-events-none'
-        }`}
-      >
-        <div className="w-full px-4 sm:px-6 md:px-8 h-13 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {pageView === 'releases' && (
-              <button
-                type="button"
-                onClick={closeReleasesPage}
-                className="mr-1 text-[#007AFF] flex items-center text-sm font-medium cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>返回</span>
-              </button>
-            )}
-            <img
-              src={LOGO_URL}
-              onError={(e) => {
-                if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
-                  e.currentTarget.src = LOGO_FALLBACK_URL;
-                }
-              }}
-              alt="工小湖"
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-lg border border-black/[0.08] object-contain p-0.5 bg-white shrink-0"
-            />
-            <span className="text-[15px] font-bold text-[#1C1C1E] truncate">
-              工小湖 {pageView === 'releases' ? '· 版本历史记录' : ''}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-[#1C1C1E] transition-colors"
-              title="GitHub 仓库"
-            >
-              <Github className="w-4 h-4" />
-            </a>
-            <button
-              onClick={() => setGetSheetOpen(true)}
-              className="px-5 py-1.5 rounded-full bg-[#007AFF] hover:bg-[#0066CC] active:scale-95 text-white text-[13px] font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              获取
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ==================== 1. TOP APP STORE ARTWORK BANNER (100% Full Width) ==================== */}
-      <div className="relative w-full h-[156px] sm:h-[184px] md:h-[204px] bg-gradient-to-b from-[#DCE0E6] via-[#E8EBF0] to-[#F5F6F8] overflow-hidden select-none">
-        <BookOpen className="w-6 h-6 text-[#8E939E]/20 absolute top-6 left-[12%] -rotate-12" />
-        <GraduationCap className="w-7 h-7 text-[#8E939E]/20 absolute top-8 right-[14%] rotate-12" />
-        <Calendar className="w-6 h-6 text-[#8E939E]/20 absolute bottom-7 left-[22%] rotate-6" />
-        <FileText className="w-6 h-6 text-[#8E939E]/20 absolute bottom-8 right-[18%] -rotate-6" />
-        <Sparkles className="w-5 h-5 text-[#8E939E]/20 absolute top-1/3 left-[48%]" />
-
-        <div className="w-full px-4 sm:px-6 md:px-8 pt-3.5 sm:pt-4 flex items-center justify-between relative z-10">
-          <button
-            type="button"
-            onClick={handleTopBack}
-            className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors cursor-pointer"
-            title={pageView === 'releases' ? '返回应用详情' : '返回'}
-            aria-label="返回上一页"
-          >
-            <ChevronLeft className="w-5 h-5 -ml-0.5" />
-          </button>
-
-          <div className="flex items-center gap-2">
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors"
-              title="GitHub"
-            >
-              <Github className="w-4 h-4" />
-            </a>
-            <button
-              onClick={handleShare}
-              className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors cursor-pointer"
-              title="复制链接"
-            >
-              {copiedLink ? (
-                <Check className="w-4 h-4 text-[#007AFF]" />
-              ) : (
-                <Share className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none pt-2">
-          <div className="flex items-center gap-2.5 sm:gap-3 opacity-40">
-            <img
-              src={LOGO_URL}
-              onError={(e) => {
-                if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
-                  e.currentTarget.src = LOGO_FALLBACK_URL;
-                }
-              }}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-contain grayscale contrast-125"
-            />
-            <span className="text-xl sm:text-2xl md:text-3xl font-light tracking-wide text-[#5C6068]">
-              GongXiaoHu
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* ==================== PAGE VIEW 2: RELEASE HISTORY / CHANGELOG PAGE ==================== */}
-      {pageView === 'releases' ? (
-        <main className="w-full px-4 sm:px-6 md:px-8 pt-5 sm:pt-7">
-          {/* Header Bar */}
-          <div className="pb-5 border-b border-[#E5E5EA] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={closeReleasesPage}
-                  className="text-[#007AFF] hover:underline text-[14px] font-medium inline-flex items-center gap-0.5 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4 -ml-1" />
-                  <span>工小湖</span>
-                </button>
-                <span className="text-[#C7C7CC]">/</span>
-                <span className="text-[13px] text-[#8E8E93] font-mono">
-                  Releases
-                </span>
-              </div>
-              <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight text-[#1C1C1E]">
-                版本历史记录与发布日志
-              </h1>
+      {/* ==================== STICKY COMPACT HEADER ON SCROLL (HOME PAGE ONLY) ==================== */}
+      {pageView === 'home' && (
+        <div
+          className={`fixed top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E5E5EA] transition-all duration-200 ${
+            showStickyBar
+              ? 'translate-y-0 opacity-100'
+              : '-translate-y-full opacity-0 pointer-events-none'
+          }`}
+        >
+          <div className="w-full px-4 sm:px-6 md:px-8 h-13 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={LOGO_URL}
+                onError={(e) => {
+                  if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                    e.currentTarget.src = LOGO_FALLBACK_URL;
+                  }
+                }}
+                alt="工小湖"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-lg border border-black/[0.08] object-contain p-0.5 bg-white shrink-0"
+              />
+              <span className="text-[15px] font-bold text-[#1C1C1E] truncate">
+                工小湖
+              </span>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 shrink-0">
               <a
-                href={GITHUB_RELEASES_URL}
+                href={GITHUB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-[#1C1C1E] transition-colors shrink-0"
+                title="GitHub 仓库"
               >
                 <Github className="w-4 h-4" />
-                <span>GitHub Releases</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#8E8E93]" />
               </a>
               <button
-                type="button"
                 onClick={() => setGetSheetOpen(true)}
-                className="px-5 py-2 rounded-full bg-[#007AFF] hover:bg-[#0066CC] text-white text-[13px] font-bold transition-colors whitespace-nowrap cursor-pointer"
+                className="px-5 py-1.5 rounded-full bg-[#007AFF] hover:bg-[#0066CC] active:scale-95 text-white text-[13px] font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
-                获取最新版
+                获取
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== 1. TOP APP STORE ARTWORK BANNER (HOME PAGE ONLY) ==================== */}
+      {pageView === 'home' && (
+        <div className="relative w-full h-[156px] sm:h-[184px] md:h-[204px] bg-gradient-to-b from-[#DCE0E6] via-[#E8EBF0] to-[#F5F6F8] overflow-hidden select-none">
+          <BookOpen className="w-6 h-6 text-[#8E939E]/20 absolute top-6 left-[12%] -rotate-12" />
+          <GraduationCap className="w-7 h-7 text-[#8E939E]/20 absolute top-8 right-[14%] rotate-12" />
+          <Calendar className="w-6 h-6 text-[#8E939E]/20 absolute bottom-7 left-[22%] rotate-6" />
+          <FileText className="w-6 h-6 text-[#8E939E]/20 absolute bottom-8 right-[18%] -rotate-6" />
+          <Sparkles className="w-5 h-5 text-[#8E939E]/20 absolute top-1/3 left-[48%]" />
+
+          <div className="w-full px-4 sm:px-6 md:px-8 pt-3.5 sm:pt-4 flex items-center justify-between relative z-10">
+            <button
+              type="button"
+              onClick={handleTopBack}
+              className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors cursor-pointer"
+              title="返回"
+              aria-label="返回上一页"
+            >
+              <ChevronLeft className="w-5 h-5 -ml-0.5" />
+            </button>
+
+            <div className="flex items-center gap-2">
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors"
+                title="GitHub"
+              >
+                <Github className="w-4 h-4" />
+              </a>
+              <button
+                onClick={handleShare}
+                className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors cursor-pointer"
+                title="复制链接"
+              >
+                {copiedLink ? (
+                  <Check className="w-4 h-4 text-[#007AFF]" />
+                ) : (
+                  <Share className="w-4 h-4" />
+                )}
               </button>
             </div>
           </div>
 
-          {/* GitHub Releases Timeline List */}
-          <div className="divide-y divide-[#E5E5EA]">
-            {RELEASE_LOGS.map((rel) => (
-              <article
-                key={rel.version}
-                className="py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8"
-              >
-                {/* Left Column: Version Tag, Date & GitHub Tag Link */}
-                <div className="lg:col-span-3 space-y-2">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-[20px] sm:text-[22px] font-bold text-[#1C1C1E] font-mono tabular-nums">
-                      {rel.version}
-                    </span>
-                    {rel.isLatest && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E8F8EE] text-[#1D9E53] border border-[#1D9E53]/20">
-                        Latest
-                      </span>
-                    )}
-                  </div>
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none pt-2">
+            <div className="flex items-center gap-2.5 sm:gap-3 opacity-40">
+              <img
+                src={LOGO_URL}
+                onError={(e) => {
+                  if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                    e.currentTarget.src = LOGO_FALLBACK_URL;
+                  }
+                }}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-contain grayscale contrast-125"
+              />
+              <span className="text-xl sm:text-2xl md:text-3xl font-light tracking-wide text-[#5C6068]">
+                GongXiaoHu
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
-                  <div className="flex lg:flex-col items-center lg:items-start gap-3 lg:gap-1 text-[13px] text-[#8E8E93]">
-                    <span className="font-mono tabular-nums">{rel.date}</span>
-                    <a
-                      href={rel.htmlUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#007AFF] hover:underline font-mono text-[12px]"
+      {/* ==================== PAGE VIEW 2: TERMS & PRIVACY POLICY (iOS Markdown Style matching Image 2) ==================== */}
+      {pageView === 'terms' || pageView === 'privacy' ? (
+        <div className="min-h-screen w-full bg-white pb-16">
+          {/* iOS Frosted Translucent Navigation Bar */}
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-black/[0.06]">
+            <div className="max-w-[860px] mx-auto px-3.5 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={closeSubPage}
+                className="text-[#007AFF] hover:opacity-80 text-[15px] font-semibold inline-flex items-center gap-0.5 cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <ChevronLeft className="w-5 h-5 -ml-1.5 shrink-0" />
+                <span>工小湖</span>
+              </button>
+
+              {/* iOS Native Segmented Control */}
+              <div className="inline-flex p-[3px] rounded-[10px] bg-[#767680]/[0.12] select-none shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openPolicyPage('terms')}
+                  className={`px-3.5 sm:px-4 py-1.5 rounded-[7px] text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    pageView === 'terms'
+                      ? 'bg-white text-[#1C1C1E] shadow-xs'
+                      : 'text-[#636366] hover:text-[#1C1C1E]'
+                  }`}
+                >
+                  服务条款
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPolicyPage('privacy')}
+                  className={`px-3.5 sm:px-4 py-1.5 rounded-[7px] text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    pageView === 'privacy'
+                      ? 'bg-white text-[#1C1C1E] shadow-xs'
+                      : 'text-[#636366] hover:text-[#1C1C1E]'
+                  }`}
+                >
+                  隐私权政策
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="w-full">
+            <div id="write">
+              {/* ==================== 1. 工小湖服务条款 (#terms-section) ==================== */}
+              <section
+                id="terms-section"
+                className={`policy-section ${pageView === 'terms' ? 'active' : ''}`}
+              >
+                <h1>工小湖服务条款</h1>
+
+                <ul>
+                  <li>
+                    <strong>最新修订日期</strong>：2026年11月26日（适用版本：v3.1.0 及后续版本）
+                  </li>
+                  <li>
+                    <strong>首次生效日期</strong>：2026年10月15日
+                  </li>
+                  <li>
+                    <strong>服务提供主体</strong>：工小湖技术研发团队
+                  </li>
+                  <li>
+                    <strong>适用终端范围</strong>：工小湖微信小程序、Android 客户端、iOS 客户端及相关官方Web服务页面
+                  </li>
+                </ul>
+
+                <blockquote>
+                  <p>
+                    <strong>这些条款所涵盖的内容</strong>
+                  </p>
+                  <p>
+                    我们深知，您可能会想略过本《服务条款》，但明确这些条款有助于界定您在使用工小湖各项服务时，<strong>您可以向我们提出的预期</strong>，以及<strong>我们对您的合规要求</strong>。本服务条款旨在反映工小湖的技术运作方式、约束我们关系的法律法规，以及我们始终秉持的核心信条：<strong>以端侧技术赋能高校课业效率，同时坚守数据隐私主权与学术诚信红线。</strong>
+                  </p>
+                  <p>
+                    除本条款外，我们还发布了{' '}
+                    <button
+                      type="button"
+                      onClick={() => openPolicyPage('privacy')}
+                      className="text-[#007AFF] font-semibold hover:underline cursor-pointer"
                     >
-                      <Tag className="w-3 h-3" />
-                      <span>tag: {rel.tag}</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
+                      《工小湖隐私权政策》
+                    </button>
+                    。我们建议您仔细阅读该政策，以便全面了解您如何更新、管理、导出和彻底删除自己的信息。
+                  </p>
+                </blockquote>
+
+                <h2>01. 您与工小湖的法律关系</h2>
+                <h3>1.1 协议的确认与效力建立</h3>
+                <p>
+                  当您在移动终端启动工小湖、完成首次授权确认、录入第三方教学平台凭据或实际调用本软件任一功能模块时，即表明您已审慎阅读、充分理解并同意受本条款全部约定的法律约束。如果您不同意本条款的任何内容，请勿使用或立即停止访问工小湖各项服务。
+                </p>
+                <h3>1.2 端侧无状态解析与官方直连技术定位</h3>
+                <p>
+                  工小湖由高校技术开发者面向高等教育师生研制，其底层工程体系严格遵循“<strong>端侧本地沙盒解析与端到端官方直连（Client-Side Sandbox &amp; End-to-End Direct Connection）</strong>”架构准则。我们不建设、不运营任何用于归集或持久化存储师生教务学籍档案、登录明文口令与成绩单的中心化数据库。工小湖在技术本质上属于运行于您个人移动设备安全沙盒内的智能排版与课业协同客户端。
+                </p>
+                <h3>1.3 使用资格与非商业学术用途限制</h3>
+                <p>
+                  您向我们声明并保证：您系具备完全民事行为能力的高等院校在读本科生、研究生、教职员工，或已取得法定监护人明确书面同意的适格用户。您仅被授权出于个人合法的课表管理、课堂互动协同、课后复习回顾及编程实训思路学习等<strong>非商业性个人学业目的</strong>使用本服务。
+                </p>
+
+                <h2>02. 您对工小湖的期望：服务范围与交付架构</h2>
+                <p>
+                  工小湖提供旨在提升高校日常学习与实训效率的综合协同服务，具体涵盖以下核心技术模块：
+                </p>
+                <ul>
+                  <li>
+                    <strong>智慧教务日程与学业数据本地排版</strong>：协助您在手持终端对校方教务系统返回的课程表、考试排期、空闲自习室状态及学期学分绩点（GPA）进行现代化、高可读性的离线排版渲染，并支持按需写入本地系统日历提醒。
+                  </li>
+                  <li>
+                    <strong>雨课堂随堂教学协同、课件导出与刷题回顾</strong>：支持直连通用雨课堂、长江雨课堂等官方节点，提供免大屏扫码秒速进班、百页级随堂课件流毫秒级预览、随堂习题独立弹窗作答、超时补交与草稿防丢保护；同时提供<strong>课堂课件一键导出保存</strong>以及<strong>历史参考题目重温与错题重练</strong>能力，便于课后系统化巩固知识。
+                  </li>
+                  <li>
+                    <strong>头歌（EduCoder）实践教学系统协同</strong>：支持关联头歌实践教学平台账户（兼容<strong>手机号码 + 短信验证码快捷登录</strong>），提供实训课程列表同步、实验关卡任务查阅、多语言代码彩色语法高亮渲染、纯 <code>.txt</code> 桌面环境操作关卡自动识别引导，以及基于服务端实时状态的通关进度核验。
+                  </li>
+                  <li>
+                    <strong>智能随堂参考与实训思路辅助（v3.1.0 专项服务）</strong>：提供<strong>雨课堂随堂参考</strong>（支持深度推理 / 快速响应双模式，配以全屏流光与课件柔和流光交互反馈）、<strong>头歌实训关卡思路参考</strong>（自动审题、语法高亮呈现、并发填入提交评测、评测未通过时附带最新编译报错继续迭代参考、客观题逐题解析）、<strong>课堂与班级作业长按一键自动循环模式</strong>（可随时手动中止）以及<strong>无字数限制的底部答疑输入框</strong>。
+                  </li>
+                </ul>
+
+                <h2>03. 智能参考与生成式人工智能服务的特别合规约定</h2>
+                <p>
+                  为确保智能参考技术始终在合法、合规、合乎学术道德的轨道上运行，当您启用“雨课堂随堂参考”、“头歌实训参考”、“一键自动模式”或“底部答疑”功能时，您必须理解并无条件恪守以下四项法定与学术准则：
+                </p>
+
+                <div className="table-wrap">
+                  <table className="prohibit-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '25%' }}>合规维度</th>
+                        <th>法律与学术诚信强制性规范</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <strong>一、学习参考定性</strong>
+                        </td>
+                        <td>
+                          智能参考模块输出的解题思路、客观题解析与代码建议<strong>仅供日常课后复习、算法逻辑启发与自主学习参考</strong>，在任何情形下均不代表授课教师或教学平台的官方标准答案，亦不可替代您本人的独立学术思考。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>二、学术诚信红线</strong>
+                        </td>
+                        <td>
+                          您必须严格遵守《中华人民共和国教育法》《国家教育考试违规处理办法》及所在高校的学籍与考场纪律规定。<strong>严禁在任何闭卷考试、期中/期末正式学业考核、国家或省级等级考试、学科竞赛或任课教师明令禁止使用外部辅助工具的严肃测评场景中启用自动参考或一键自动通关功能。</strong>因违规在考核场景调用相关功能引发的成绩作废、学术不端处分或法律责任，由您本人独立承担。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>三、算法或然性免责</strong>
+                        </td>
+                        <td>
+                          生成式推理算法受限于上下文复杂度与模型固有限制，输出内容可能存在逻辑偏差、编译报错或无法通过全部测试用例的情形。工小湖不对参考结果的绝对准确性、完整性或满分通关率作出任何明示或默示的担保，您应当自行核验、调试并理解所提交的每一行代码。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>四、生成式内容合规</strong>
+                        </td>
+                        <td>
+                          本服务严格遵循《生成式人工智能服务管理暂行办法》《中华人民共和国网络安全法》等法规。严禁利用底部答疑输入框输入、诱导生成或传播任何违反宪法法律、危害国家安全、宣扬恐怖主义、色情低俗、虚假有害或侵害他人合法权益的内容。
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
 
-                {/* Right Column: Changelog Details & Release Assets */}
-                <div className="lg:col-span-9 space-y-4">
-                  <div className="bg-[#F2F2F7]/65 rounded-[22px] p-5 sm:p-6 space-y-4 border border-black/[0.03]">
-                    <div className="flex items-center justify-between gap-2 border-b border-[#E5E5EA] pb-3">
-                      <h2 className="text-[17px] sm:text-[18px] font-bold text-[#1C1C1E]">
-                        {rel.title}
-                      </h2>
+                <h2>04. 工小湖对您的期望：用户行为准则与禁止性清单</h2>
+                <p>
+                  我们需要共同维护健康的校园数字化生态。在使用工小湖期间，您承诺绝不实施或协助他人实施以下禁止性行为：
+                </p>
+                <ul>
+                  <li>
+                    <strong>禁止危害校园网与教学平台基础设施安全</strong>：不得利用本软件发起恶意高频并发请求、自动化压力测试、拒绝服务攻击（DoS/DDoS）、越权接口探测或任何干扰校方教务网关、雨课堂及头歌官方服务器正常运转的行为。
+                  </li>
+                  <li>
+                    <strong>禁止侵犯教学课件知识产权与非法传播</strong>：通过“课件导出”功能下载至本地的课堂 PPT 讲义、习题集与实训题目，其著作权完整归属于原授课教师及对应版权方。相关导出文件<strong>仅限您个人私下学习使用</strong>，严禁未经权利人书面许可将其上传至公共互联网、文库网站、社交媒体或用于任何商业流通。
+                  </li>
+                  <li>
+                    <strong>禁止商业代刷、非法转售与黑灰产牟利</strong>：严禁利用工小湖提供的应用能力、会员配额、体验次数或一键自动模式从事有偿代考、有偿代做实训作业、账号租赁、外挂倒卖或任何形式的商业牟利活动。
+                  </li>
+                  <li>
+                    <strong>禁止逆向工程与恶意篡改分发</strong>：不得对工小湖客户端安装包（<code>.apk</code> / <code>.ipa</code>）或小程序包进行反编译、脱壳、逆向还原算法逻辑、绕过安全校验，或在植入广告代码、木马后门后进行二次打包分发。
+                  </li>
+                </ul>
+
+                <h2>05. 账号凭证安全、本地沙盒与多账号状态隔离</h2>
+                <p>
+                  5.1 <strong>凭据加密直传机制</strong>：您授权输入的教务学号口令或头歌手机号短信验证码，仅在触发身份认证的瞬间通过 TLS/HTTPS 加密通道直传至对应官方认证中心。工小湖绝不在任何自有或第三方服务器中截留、记录或存储您的明文密码。
+                </p>
+                <p>
+                  5.2 <strong>多账号实时状态核验</strong>：针对头歌与雨课堂多账号切换场景，工小湖 v3.1.0 已建立严格的本地沙盒隔离与服务端实时状态校验机制，所有实训关卡通过状态均以官方服务端实时返回结果为准，消除本地缓存跨账号误报风险。
+                </p>
+                <p>
+                  5.3 <strong>后台悬浮状态岛与随时中止权</strong>：当您在智能参考分析进行中关闭弹窗或开启长按自动模式时，客户端将在界面保留高可见度的“悬浮状态岛”实时展示运行进度，您拥有在任意时刻一键中止自动参考循环的完全控制权。
+                </p>
+
+                <h2>06. 知识产权归属与官方数据最高权威性</h2>
+                <p>
+                  6.1 <strong>工小湖软件知识产权</strong>：工小湖所包含的客户端软件架构、界面视觉体系（UI/UX）、全屏与课件柔和流光交互动效、排版解析引擎及商标标识，其全部知识产权均归工小湖技术团队所有，受《中华人民共和国著作权法》及国际版权公约保护。
+                </p>
+                <p>
+                  6.2 <strong>官方教学数据的最终权威性</strong>：工小湖仅作为课业数据的端侧呈现与辅助工具。您的正式课表排期、考勤签到状态、平时作业得分、头歌实训关卡有效成绩及期末总评绩点，<strong>均必须且无条件以学校教务处、雨课堂及头歌官方系统后台最终确认的权威记录为准</strong>。
+                </p>
+
+                <h2>07. 免责声明、责任限制与非官方独立性</h2>
+                <p>
+                  7.1 <strong>按“现状”与“现有”基础提供服务</strong>：在适用法律允许的最大范围内，工小湖按“现状”（AS IS）和“现有”（AS AVAILABLE）状态提供服务。对于因校园网网关升级、教学平台接口协议变更、运营商移动网络拥塞、腾讯防水墙人机验证策略调整或不可抗力导致的签到延迟、提交超时或参考中断，工小湖团队在提供合理的技术修复与本地草稿保护之外，不承担任何间接、附带或惩罚性的损害赔偿责任。
+                </p>
+                <p>
+                  7.2 <strong>独立第三方工具声明</strong>：工小湖系独立研发的第三方高校学习效率辅助工具，与各高等院校教务行政部门、学堂在线（雨课堂）及头歌（EduCoder）不存在任何官方隶属、委托开发或商业合伙关系。
+                </p>
+
+                <h2>08. 关于这些条款的修订与适用法律</h2>
+                <p>
+                  我们可能会因应法律法规出台、监管政策要求或产品功能演进（如新增教学平台支持与算法升级）而适时更新本服务条款。条款发生实质性变更时，我们会在应用内显著位置或版本发布日志中提前公示。本条款的订立、执行、解释及争议解决均适用中华人民共和国大陆地区法律。
+                </p>
+
+                <div className="sign-block">
+                  <p className="sign-team">工小湖技术研发团队</p>
+                  <p>二〇二六年十一月二十六日 修订并颁布施行</p>
+                </div>
+              </section>
+
+              {/* ==================== 2. 工小湖隐私权政策 (#privacy-section) ==================== */}
+              <section
+                id="privacy-section"
+                className={`policy-section ${pageView === 'privacy' ? 'active' : ''}`}
+              >
+                <h1>工小湖隐私权政策</h1>
+
+                <ul>
+                  <li>
+                    <strong>最新修订日期</strong>：2026年11月26日（适用版本：v3.1.0 及后续版本）
+                  </li>
+                  <li>
+                    <strong>首次生效日期</strong>：2026年10月15日
+                  </li>
+                  <li>
+                    <strong>安全架构基准</strong>：端侧沙盒闭环 · TLS 1.3 官方直连 · 题目实时脱敏（Real-Time PII Redaction）
+                  </li>
+                  <li>
+                    <strong>法规遵循基准</strong>：《中华人民共和国个人信息保护法》《中华人民共和国数据安全法》《中华人民共和国网络安全法》
+                  </li>
+                </ul>
+
+                <blockquote>
+                  <p>
+                    <strong>我们知悉，您在使用工小湖服务时，即代表您对我们寄予了信任。</strong>
+                  </p>
+                  <p>
+                    我们深感责任重大，并始终致力于保护您的个人信息安全，且让您能够全方位掌控自己的数据主权。
+                  </p>
+                  <p>
+                    本《隐私权政策》旨在协助您清晰了解：工小湖在提供教务课表排版、雨课堂随堂协同、头歌（EduCoder）实训参考及课件导出回顾服务时<strong>处理哪些必要数据</strong>、<strong>为什么遵循端侧处理与实时脱敏架构</strong>，以及<strong>您如何导出、管理或彻底物理抹除自己的所有本地信息</strong>。
+                  </p>
+                </blockquote>
+
+                <h2>01. 我们处理的信息类型与最小必要边界</h2>
+                <p>
+                  我们严格恪守《个人信息保护法》确立的“<strong>最小必要原则（Principle of Data Minimization）</strong>”，仅在为您交付特定课业辅助功能所必需的最小范围内处理数据：
+                </p>
+
+                <h3>1.1 教务身份凭据与学籍课表数据（纯端侧本地闭环处理）</h3>
+                <ul>
+                  <li>
+                    <strong>所涉信息范围</strong>：您主动录入的教务系统学号、登录口令，以及教务网关返回的学期课表、授课教师、上课教室、考试日程安排、课程成绩与学分绩点（GPA）。
+                  </li>
+                  <li>
+                    <strong>技术处理机理</strong>：您的学号与口令仅在您点击登录的瞬间，于移动设备本地运行内存中完成加密组装，并<strong>点对点直连校方官方教务认证网关</strong>完成握手；排版后的课表与成绩结构体仅以 AES 本地加密形式存放于您手机操作系统的应用私有沙盒（Local Storage）内，用于支持无网或弱网环境下的秒速查阅。<strong>工小湖不设任何中心化云端数据库收集、转存或窥探您的教务密码与成绩档案。</strong>
+                  </li>
+                </ul>
+
+                <h3>1.2 雨课堂随堂教学协同、课件导出与刷题回顾数据</h3>
+                <ul>
+                  <li>
+                    <strong>所涉信息范围</strong>：雨课堂会话认证令牌（Token / Cookie）、实时课堂 PPT 课件流索引、随堂习题作答指令（单选/多选/投票/填空/主观题图片）、签到考勤校验参数、导出的课件文档以及本地错题回顾记录。
+                  </li>
+                  <li>
+                    <strong>技术处理机理</strong>：客户端支持通过手机短信验证码免密登录（配合腾讯防水墙官方人机校验）或官方通道与雨课堂服务器建立直连会话；临时考勤校验包与实时作答缓冲在课堂结束或退出后即刻从易失性内存中释放；您主动触发的“<strong>课堂课件一键导出</strong>”文件与“<strong>历史参考题目重温 / 错题重练</strong>”数据仅保存在您个人终端的本地存储空间内，完全由您自主支配。
+                  </li>
+                </ul>
+
+                <h3>1.3 头歌（EduCoder）实训认证与实时关卡同步数据（v3.1.0 新增）</h3>
+                <ul>
+                  <li>
+                    <strong>所涉信息范围</strong>：您在关联头歌账户时输入的手机号码、一次性短信验证码（SMS OTP）、头歌会话凭据、实训班级作业列表、代码编辑内容及关卡评测结果。
+                  </li>
+                  <li>
+                    <strong>技术处理机理</strong>：手机短信验证码仅用于向头歌官方认证中心发起一次性令牌交换，<strong>工小湖客户端绝不截留、持久化保存或上传您的短信验证码内容</strong>；在多账号切换场景下，客户端会自动清理并隔离旧账号的本地缓存，强制以头歌服务端实时通关状态为准，严防跨账号个人数据混淆。
+                  </li>
+                </ul>
+
+                <h3>1.4 智能随堂参考与实训思路参考的隐私脱敏机制（v3.1.0 核心安全架构）</h3>
+                <ul>
+                  <li>
+                    <strong>所涉信息范围</strong>：当您主动触发“雨课堂随堂参考（深度/快速模式）”、“头歌实训关卡思路参考”、“长按一键自动模式”或“底部答疑输入框”时所提交的题目题干文本、客观题选项、实训代码模板及编译器报错输出日志。
+                  </li>
+                  <li>
+                    <strong>个人身份信息实时剥离（Real-Time PII Redaction）</strong>：在将题目或代码上下文提交至智能推理引擎进行分析前，客户端会在端侧强制执行<strong>个人可识别信息剥离程序</strong>——<strong>系统仅提取纯学术性的题目文本、代码语法结构与编译错误堆栈，绝不附带、绝不上传您的真实姓名、学号、手机号码、所在院系班级、教务口令或设备硬件标识符</strong>。生成的解题思路与代码参考仅实时回传至您的终端渲染呈现，绝不用于构建针对您个人的学业能力画像或训练商业营销模型。
+                  </li>
+                </ul>
+
+                <h2>02. 设备系统权限调用透明化清单</h2>
+                <p>
+                  工小湖坚持“<strong>按需即时申请、拒绝不影响主干功能</strong>”的权限调用准则，绝不在后台静默索取任何与当前操作无关的系统权限：
+                </p>
+
+                <div className="table-wrap">
+                  <table className="prohibit-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '25%' }}>系统权限名称</th>
+                        <th style={{ width: '36%' }}>触发调用场景（仅主动操作触发）</th>
+                        <th>隐私保护边界承诺</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <strong>本地存储 / 文件导出</strong>
+                        </td>
+                        <td>
+                          当您主动点击“课堂课件一键导出保存”或选择上传主观题解题草稿图片时调用。
+                        </td>
+                        <td>
+                          仅读写您明确指定的导出文档或选定的单张草稿图，<strong>绝不后台遍历、扫描或上传您的私人相册与文件目录</strong>。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>系统日历（Calendar）</strong>
+                        </td>
+                        <td>
+                          当您主动点击“将课表导出至手机日历”以创建上课提醒时申请写入权限。
+                        </td>
+                        <td>
+                          仅向日历写入课程时间与教室提醒，<strong>绝不读取或上传您日历中已有的私人日程安排</strong>。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>系统剪贴板（Clipboard）</strong>
+                        </td>
+                        <td>
+                          当您主动点击复制参考代码、分享链接或课件导出地址时执行写入操作。
+                        </td>
+                        <td>
+                          仅在您点击复制按钮的瞬间执行单向写入，<strong>绝不在应用启动或后台运行时静默读取您剪贴板中的隐私内容</strong>。
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <h2>03. 为什么工小湖坚持“四项绝对禁止”安全基线</h2>
+                <p>
+                  为切实贯彻《中华人民共和国个人信息保护法》与《数据安全法》，我们从工程架构源头上确立了面向全体师生无条件履行的<strong>四项绝对禁止合规承诺</strong>：
+                </p>
+
+                <div className="table-wrap">
+                  <table className="prohibit-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '30%' }}>安全基线红线</th>
+                        <th>工小湖工程技术与法务强制承诺</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <strong>一、严禁截留或存储明文密码</strong>
+                        </td>
+                        <td>
+                          决不通过任何中间代理服务器劫持、解密、记录或存储师生在高校教务系统、雨课堂及头歌平台的登录口令与短信验证码。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>二、严禁学业数据商业画像</strong>
+                        </td>
+                        <td>
+                          决不采集或利用师生的考试成绩分布、绩点排名、出勤记录或错题本数据进行商业用户画像、精准广告推送或向任何第三方机构售卖、交换。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>三、严禁越权调用敏感硬件</strong>
+                        </td>
+                        <td>
+                          决不索取与课业排版及学习参考无关的敏感权限，<strong>永久禁止调用麦克风后台录音、读取通讯录好友、后台静默拍照或高频采集精准地理位置轨迹</strong>。
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <strong>四、严禁设备指纹跨域追踪</strong>
+                        </td>
+                        <td>
+                          决不采集移动终端的国际移动设备识别码（IMEI）、匿名设备标识符（OAID）、网卡物理地址（MAC）或传感器固化特征进行跨应用行为追踪。
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <h2>04. 数据生命周期管控与端侧加密存储机制</h2>
+                <p>
+                  4.1 <strong>端侧物理存储边界</strong>：您的离线课表缓存、错题重练题库、刷题回顾记录及加密会话令牌，物理上仅驻留于您个人移动设备操作系统的应用隔离沙盒内，受 iOS / Android 系统级沙箱机制与微信底层安全容器保护。
+                </p>
+                <p>
+                  4.2 <strong>瞬时会话即用即焚</strong>：雨课堂随堂临时考勤参数、一次性短信验证码及智能参考推理过程中的临时上下文流，其生命周期严格限定于单次课堂或单次参考任务周期内；任务完成或退出课堂后即刻从运行内存（RAM）中彻底销毁。
+                </p>
+
+                <h2>05. 您的隐私控制权：查阅、解绑与彻底物理抹除（被遗忘权）</h2>
+                <p>
+                  依据《个人信息保护法》第四十四条至第四十七条之规定，您对自己在工小湖内产生与缓存的一切数据享有完全的知情权、决定权与删除权：
+                </p>
+                <ul>
+                  <li>
+                    <strong>随时撤回授权与多账号独立解绑</strong>：您可随时在客户端“账号管理 / 切换账号”界面中一键解绑或退出当前关联的教务系统、雨课堂或头歌（EduCoder）账户。解绑指令触发后，客户端将立即销毁对应的本地会话 Token 并切断长连接。
+                  </li>
+                  <li>
+                    <strong>历史参考与错题记录自主清理</strong>：您可随时在“刷题回顾 / 错题重练”模块中单条删除或批量清空历史题目参考记录。
+                  </li>
+                  <li>
+                    <strong>全量本地数据物理级冷抹除（一键恢复出厂初始态）</strong>：您可随时进入工小湖“高级设置”，点击执行“<strong>清空全部本地数据</strong>”指令。系统将立即调用底层存储擦除接口，整块覆写并物理清空本地沙盒内的全部离线课表、绩点缓存、历史刷题回顾及全部登录凭据，使客户端即刻恢复至首次安装时的零数据纯净状态。
+                  </li>
+                </ul>
+
+                <h2>06. 未成年人个人信息专项保护</h2>
+                <p>
+                  工小湖主要面向高等院校在读大学生、研究生及教职工提供服务。若您是未满 18 周岁的高校少年班或大一新生，请务必在父母或其他法定监护人的陪同与指导下完整阅读本《隐私权政策》，并在取得监护人明示同意后方可使用本应用。我们严格遵循国家关于未成年人网络保护的各项法规，对未成年人信息予以最高等级的审慎保护。
+                </p>
+
+                <h2>07. 本政策的修订通知与合规联络方式</h2>
+                <p>
+                  7.1 <strong>政策变更与重大通知</strong>：我们可能会适时对本《隐私权政策》进行修订。未经您明示同意，我们绝不会削减您依据本政策所享有的各项隐私权利。对于任何重大实质性变更，我们会在应用内弹窗或版本更新日志中向您提供显著提示。
+                </p>
+                <p>
+                  7.2 <strong>数据安全质询与反馈通道</strong>：如您对本《隐私权政策》、智能参考数据脱敏机制或个人数据本地控制权存在任何疑问、意见、合规质询或申诉请求，欢迎随时通过工小湖应用内“关于我们 - 反馈与客服”通道或官方开源代码仓库与我们的安全合规团队取得联系，我们将在收到请求后的 15 个工作日内予以核实并答复。
+                </p>
+
+                <div className="sign-block">
+                  <p className="sign-team">工小湖技术研发团队 · 安全与隐私合规委员会</p>
+                  <p>二〇二六年十一月二十六日 修订并颁布施行</p>
+                </div>
+              </section>
+            </div>
+          </main>
+        </div>
+      ) : pageView === 'releases' ? (
+        /* ==================== PAGE VIEW 3: RELEASE HISTORY / CHANGELOG PAGE ==================== */
+        <div className="min-h-screen w-full bg-white pb-12">
+          {/* iOS Frosted Translucent Sticky Top Bar */}
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-black/[0.06]">
+            <div className="max-w-[1080px] mx-auto px-3.5 sm:px-6 md:px-8 h-13 sm:h-14 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={closeSubPage}
+                  className="text-[#007AFF] hover:opacity-80 text-[15px] font-semibold inline-flex items-center gap-0.5 cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <ChevronLeft className="w-5 h-5 -ml-1.5 shrink-0" />
+                  <span>工小湖</span>
+                </button>
+                <span className="text-[#C7C7CC] select-none">/</span>
+                <span className="text-[14px] font-semibold text-[#1C1C1E] truncate">
+                  更新记录
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 sm:px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Github className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden xs:inline sm:inline">GitHub</span>
+                  <span className="hidden sm:inline">Releases</span>
+                  <ExternalLink className="w-3 h-3 text-[#8E8E93] shrink-0" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setGetSheetOpen(true)}
+                  className="px-4 sm:px-4.5 py-1.5 rounded-full bg-[#007AFF] hover:bg-[#0066CC] text-white text-[12.5px] sm:text-[13px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  获取
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-[1080px] mx-auto w-full px-4 sm:px-6 md:px-8 pt-5 sm:pt-7">
+            {/* Page Heading */}
+            <div className="pb-5 border-b border-[#E5E5EA] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+              <div className="space-y-1">
+                <div className="text-[12.5px] font-mono text-[#8E8E93] uppercase tracking-wider">
+                  Releases &amp; Changelog
+                </div>
+                <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight text-[#1C1C1E]">
+                  版本历史记录与发布日志
+                </h1>
+              </div>
+              <p className="text-[13px] text-[#8E8E93]">
+                当前最新版本：<strong className="text-[#1C1C1E] font-semibold">v3.1.0</strong>（2026-11-26）
+              </p>
+            </div>
+
+            {/* GitHub Releases Timeline List */}
+            <div id="changelog-section" className="divide-y divide-[#E5E5EA]">
+              {RELEASE_LOGS.map((rel) => (
+                <article
+                  key={rel.version}
+                  className="py-5 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-8"
+                >
+                  {/* Left Column: Version Tag, Date & GitHub Tag Link */}
+                  <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-start justify-between lg:justify-start gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[19px] sm:text-[22px] font-bold text-[#1C1C1E] font-mono tabular-nums">
+                        {rel.version}
+                      </span>
+                      {rel.isLatest && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E8F8EE] text-[#1D9E53] border border-[#1D9E53]/20 whitespace-nowrap">
+                          Latest
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex lg:flex-col items-center lg:items-start gap-2.5 lg:gap-1 text-[12.5px] sm:text-[13px] text-[#8E8E93]">
+                      <span className="font-mono tabular-nums whitespace-nowrap">{rel.date}</span>
                       <a
                         href={rel.htmlUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[12px] text-[#007AFF] hover:underline inline-flex items-center gap-1 shrink-0"
+                        className="inline-flex items-center gap-1 text-[#007AFF] hover:underline font-mono text-[12px] whitespace-nowrap"
                       >
-                        <span>在 GitHub 查看</span>
-                        <ExternalLink className="w-3 h-3" />
+                        <Tag className="w-3 h-3 shrink-0" />
+                        <span>{rel.tag}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
                     </div>
+                  </div>
 
-                    {rel.summary && (
-                      <p className="text-[14px] text-[#3A3A3C] leading-relaxed">
-                        {rel.summary}
-                      </p>
-                    )}
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {rel.sections.map((sec, sIdx) => (
-                        <div
-                          key={sIdx}
-                          className={`space-y-2 ${
-                            rel.sections.length === 1 ? 'md:col-span-2' : ''
-                          }`}
+                  {/* Right Column: Changelog Details & Release Assets */}
+                  <div className="lg:col-span-9">
+                    <div className="bg-[#F2F2F7]/65 rounded-[18px] sm:rounded-[22px] p-4 sm:p-6 space-y-3.5 sm:space-y-4 border border-black/[0.03]">
+                      <div className="flex items-start sm:items-center justify-between gap-2 border-b border-[#E5E5EA] pb-3">
+                        <h2 className="text-[16px] sm:text-[18px] font-bold text-[#1C1C1E] leading-snug">
+                          {rel.title}
+                        </h2>
+                        <a
+                          href={rel.htmlUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[12px] text-[#007AFF] hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap mt-0.5 sm:mt-0"
                         >
-                          {sec.heading && (
-                            <h3 className="text-[13px] font-bold text-[#1C1C1E] tracking-tight">
-                              {sec.heading}
-                            </h3>
-                          )}
-                          <ul className="space-y-1.5 text-[13.5px] text-[#3A3A3C] leading-relaxed">
-                            {sec.items.map((item, iIdx) => (
-                              <li key={iIdx} className="flex items-start gap-2">
-                                <span className="text-[#007AFF] font-bold select-none mt-0.5">
-                                  ·
-                                </span>
-                                <span>{item}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
-
-                    {rel.note && (
-                      <div className="pt-2 border-t border-[#E5E5EA]/80 text-[12.5px] text-[#8E8E93]">
-                        {rel.note}
+                          <span>GitHub</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
                       </div>
-                    )}
 
-                    {/* Assets Bar */}
-                    {rel.assets.length > 0 && (
-                      <div className="pt-3 border-t border-[#E5E5EA] flex flex-wrap items-center gap-2">
-                        <span className="text-[12px] font-semibold text-[#8E8E93] inline-flex items-center gap-1 mr-1">
-                          <Package className="w-3.5 h-3.5" />
-                          <span>构建产物:</span>
-                        </span>
-                        {rel.assets.map((asset) => (
-                          <a
-                            key={asset.name}
-                            href={asset.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-black/[0.07] hover:border-[#007AFF] text-[12px] text-[#1C1C1E] font-mono transition-colors"
+                      {rel.summary && (
+                        <p className="text-[13.5px] sm:text-[14px] text-[#3A3A3C] leading-relaxed">
+                          {rel.summary}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {rel.sections.map((sec, sIdx) => (
+                          <div
+                            key={sIdx}
+                            className={`space-y-1.5 sm:space-y-2 ${
+                              rel.sections.length === 1 ? 'md:col-span-2' : ''
+                            }`}
                           >
-                            <Download className="w-3 h-3 text-[#007AFF]" />
-                            <span className="truncate max-w-[210px] sm:max-w-none">
-                              {asset.name}
-                            </span>
-                            <span className="text-[#8E8E93] text-[11px]">
-                              ({asset.size})
-                            </span>
-                          </a>
+                            {sec.heading && (
+                              <h3 className="text-[13px] font-bold text-[#1C1C1E] tracking-tight">
+                                {sec.heading}
+                              </h3>
+                            )}
+                            <ul className="space-y-1.5 text-[13.5px] text-[#3A3A3C] leading-relaxed">
+                              {sec.items.map((item, iIdx) => (
+                                <li key={iIdx} className="flex items-start gap-2">
+                                  <span className="text-[#007AFF] font-bold select-none mt-0.5 shrink-0">
+                                    ·
+                                  </span>
+                                  <span className="break-words">{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
                         ))}
                       </div>
-                    )}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
 
-          <div className="py-6 text-center text-xs text-[#8E8E93]">
-            © 2026 Cталин · 湘ICP备2025137878号
-          </div>
-        </main>
+                      {rel.note && (
+                        <div className="pt-2 border-t border-[#E5E5EA]/80 text-[12px] sm:text-[12.5px] text-[#8E8E93] leading-relaxed">
+                          {rel.note}
+                        </div>
+                      )}
+
+                      {/* Assets Bar */}
+                      {rel.assets.length > 0 && (
+                        <div className="pt-3 border-t border-[#E5E5EA] flex flex-wrap items-center gap-2">
+                          <span className="text-[12px] font-semibold text-[#8E8E93] inline-flex items-center gap-1 mr-1 whitespace-nowrap">
+                            <Package className="w-3.5 h-3.5 shrink-0" />
+                            <span>构建产物:</span>
+                          </span>
+                          {rel.assets.map((asset) => (
+                            <a
+                              key={asset.name}
+                              href={asset.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg bg-white border border-black/[0.07] hover:border-[#007AFF] text-[11.5px] sm:text-[12px] text-[#1C1C1E] font-mono transition-colors max-w-full"
+                            >
+                              <Download className="w-3 h-3 text-[#007AFF] shrink-0" />
+                              <span className="truncate max-w-[180px] sm:max-w-none">
+                                {asset.name}
+                              </span>
+                              <span className="text-[#8E8E93] text-[11px] shrink-0">
+                                ({asset.size})
+                              </span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="py-6 text-center text-xs text-[#8E8E93]">
+              © 2026 Cталин · 湘ICP备2025137878号
+            </div>
+          </main>
+        </div>
       ) : (
         /* ==================== PAGE VIEW 1: APP STORE DETAIL HOME PAGE ==================== */
         <main className="w-full px-4 sm:px-6 md:px-8">
-          {/* ==================== 2. APP HEADER ==================== */}
+          {/* 2. APP HEADER */}
           <section className="pt-4 sm:pt-6 pb-5 sm:pb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="flex items-stretch gap-4 sm:gap-5">
               <div className="w-[92px] h-[92px] sm:w-[108px] sm:h-[108px] md:w-[116px] md:h-[116px] rounded-[22px] sm:rounded-[26px] bg-white border border-black/[0.08] shadow-2xs overflow-hidden shrink-0 p-1.5 flex items-center justify-center">
@@ -805,7 +1291,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* ==================== 3. HORIZONTAL METADATA STRIP ==================== */}
+          {/* 3. HORIZONTAL METADATA STRIP */}
           <section className="py-3.5 border-y border-[#E5E5EA] grid grid-cols-4 text-center select-none">
             <a href="#ratings" className="px-1 hover:opacity-80 transition-opacity">
               <div className="text-[10px] sm:text-[12px] text-[#8E8E93] truncate">
@@ -853,7 +1339,7 @@ export default function App() {
             </a>
           </section>
 
-          {/* ==================== 4. WHAT'S NEW (新功能 v3.1.0 + 版本历史记录入口) ==================== */}
+          {/* 4. WHAT'S NEW (新功能 v3.1.0 + 版本历史记录入口) */}
           <section className="py-5 border-b border-[#E5E5EA] space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-baseline gap-3">
@@ -910,7 +1396,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* ==================== 5. PREVIEW (预览) ==================== */}
+          {/* 5. PREVIEW (预览) */}
           <section className="py-6 border-b border-[#E5E5EA] space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
@@ -968,7 +1454,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* ==================== 6. RATINGS & REVIEWS ==================== */}
+          {/* 6. RATINGS & REVIEWS */}
           <section id="ratings" className="py-6 border-b border-[#E5E5EA] space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
@@ -1051,7 +1537,7 @@ export default function App() {
             </div>
           </section>
 
-          {/* ==================== 7. INFORMATION TABLE (信息) ==================== */}
+          {/* 7. INFORMATION TABLE (信息) */}
           <section className="py-6 space-y-3">
             <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
               信息
@@ -1127,10 +1613,25 @@ export default function App() {
               </div>
 
               <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">隐私保护</span>
-                <span className="text-[#1C1C1E] truncate">
-                  本地 AES 加密，不留存隐私
-                </span>
+                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">条款与隐私</span>
+                <div className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openPolicyPage('terms')}
+                    className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>服务条款</span>
+                  </button>
+                  <span className="text-[#C7C7CC]">·</span>
+                  <button
+                    type="button"
+                    onClick={() => openPolicyPage('privacy')}
+                    className="text-[#007AFF] font-medium hover:underline cursor-pointer"
+                  >
+                    隐私政策
+                  </button>
+                </div>
               </div>
 
               <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
@@ -1146,8 +1647,25 @@ export default function App() {
               </div>
             </div>
 
-            <div className="pt-5 text-center text-xs text-[#8E8E93]">
-              © 2026 Cталин · 湘ICP备2025137878号
+            <div className="pt-5 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-xs text-[#8E8E93]">
+              <span>© 2026 Cталин · 湘ICP备2025137878号</span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => openPolicyPage('terms')}
+                  className="text-[#007AFF] hover:underline cursor-pointer"
+                >
+                  用户服务条款
+                </button>
+                <span className="text-[#D1D1D6]">|</span>
+                <button
+                  type="button"
+                  onClick={() => openPolicyPage('privacy')}
+                  className="text-[#007AFF] hover:underline cursor-pointer"
+                >
+                  隐私权政策
+                </button>
+              </div>
             </div>
           </section>
         </main>
