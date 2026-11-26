@@ -70,11 +70,16 @@ function parseGitHubRelease(raw: GitHubRawRelease, index: number): ReleaseLogIte
   const version = verMatch ? `v${verMatch[1]}` : raw.tag_name || nameStr;
 
   const publishedDate = raw.published_at || raw.created_at || '';
-  const date = publishedDate
-    ? new Date(publishedDate).toLocaleDateString('sv-SE', {
-        timeZone: 'Asia/Shanghai'
-      })
-    : '';
+  let date = '';
+  if (publishedDate) {
+    const ms = Date.parse(publishedDate);
+    if (!Number.isNaN(ms)) {
+      const d = new Date(ms + 8 * 3600 * 1000);
+      date = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    } else {
+      date = String(publishedDate).slice(0, 10);
+    }
+  }
 
   const rawBody = (raw.body || '').replace(/\r\n/g, '\n').trim();
   const lines = rawBody.split('\n');

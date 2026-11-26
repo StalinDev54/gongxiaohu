@@ -93,27 +93,38 @@ interface GitHubRawRelease {
 }
 
 function cleanMdInline(text: string): string {
-  return text
+  return String(text || '')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .trim();
 }
 
+function formatDateUTC8(isoStr?: string): string {
+  if (!isoStr) return '';
+  try {
+    const ms = Date.parse(isoStr);
+    if (Number.isNaN(ms)) return String(isoStr).slice(0, 10);
+    const d = new Date(ms + 8 * 3600 * 1000);
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(d.getUTCDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  } catch {
+    return '';
+  }
+}
+
 function parseGitHubRelease(raw: GitHubRawRelease, index: number): ReleaseLogItem {
-  const nameStr = (raw.name || raw.tag_name || '').trim();
+  const nameStr = String(raw?.name || raw?.tag_name || '').trim();
   const verMatch =
     nameStr.match(/(\d+\.\d+(?:\.\d+)?)/) ||
-    (raw.tag_name || '').match(/(\d+\.\d+(?:\.\d+)?)/);
-  const version = verMatch ? `v${verMatch[1]}` : raw.tag_name || nameStr;
+    String(raw?.tag_name || '').match(/(\d+\.\d+(?:\.\d+)?)/);
+  const version = verMatch ? `v${verMatch[1]}` : String(raw?.tag_name || nameStr || 'v3.1.0');
 
-  const publishedDate = raw.published_at || raw.created_at || '';
-  const date = publishedDate
-    ? new Date(publishedDate).toLocaleDateString('sv-SE', {
-        timeZone: 'Asia/Shanghai'
-      })
-    : '';
+  const publishedDate = raw?.published_at || raw?.created_at || '';
+  const date = formatDateUTC8(publishedDate);
 
-  const rawBody = (raw.body || '').replace(/\r\n/g, '\n').trim();
+  const rawBody = String(raw?.body || '').replace(/\r\n/g, '\n').trim();
   const lines = rawBody.split('\n');
 
   const summaryParts: string[] = [];
@@ -227,14 +238,79 @@ function parseGitHubRelease(raw: GitHubRawRelease, index: number): ReleaseLogIte
   };
 }
 
+function normalizeReleaseList(rawList: unknown): ReleaseLogItem[] {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  const results: ReleaseLogItem[] = [];
+
+  for (let idx = 0; idx < rawList.length; idx++) {
+    const item = rawList[idx];
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    if (obj.draft === true) continue;
+
+    // Case 1: Already a parsed ReleaseLogItem (has sections array)
+    if (typeof obj.version === 'string' && Array.isArray(obj.sections)) {
+      const versionStr = String(obj.version || 'v3.1.0');
+      const sections: ReleaseSection[] = obj.sections
+        .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+        .map((s) => ({
+          heading: typeof s.heading === 'string' ? s.heading : undefined,
+          items: Array.isArray(s.items) ? s.items.map((it) => String(it || '')) : []
+        }));
+
+      const assets: ReleaseAssetItem[] = Array.isArray(obj.assets)
+        ? obj.assets
+            .filter((a): a is Record<string, unknown> => Boolean(a && typeof a === 'object'))
+            .map((a) => ({
+              name: String(a.name || 'release-asset'),
+              size:
+                typeof a.size === 'number'
+                  ? `${(a.size / (1024 * 1024)).toFixed(1)} MB`
+                  : String(a.size || ''),
+              url: String(a.url || a.browser_download_url || GITHUB_RELEASES_URL),
+              downloadCount:
+                typeof a.downloadCount === 'number' ? a.downloadCount : undefined
+            }))
+        : [];
+
+      results.push({
+        version: versionStr,
+        tag: String(obj.tag || versionStr),
+        title: String(obj.title || `工小湖 ${versionStr}`),
+        date: String(obj.date || ''),
+        isLatest: results.length === 0,
+        htmlUrl: String(obj.htmlUrl || obj.html_url || GITHUB_RELEASES_URL),
+        summary: typeof obj.summary === 'string' ? obj.summary : undefined,
+        sections,
+        note: typeof obj.note === 'string' ? obj.note : undefined,
+        assets
+      });
+    } else {
+      // Case 2: Raw GitHub API release object (tag_name, body, etc.)
+      try {
+        const parsed = parseGitHubRelease(obj as GitHubRawRelease, results.length);
+        results.push(parsed);
+      } catch {
+        // skip malformed item
+      }
+    }
+  }
+
+  return results;
+}
+
 function extractWhatsNewCards(
-  release: ReleaseLogItem
+  release?: ReleaseLogItem
 ): Array<{ title: string; desc: string }> {
+  if (!release) return [];
   const cards: Array<{ title: string; desc: string }> = [];
   const seenTitles = new Set<string>();
+  const sections = Array.isArray(release.sections) ? release.sections : [];
 
-  for (const sec of release.sections) {
-    for (const item of sec.items) {
+  for (const sec of sections) {
+    const items = Array.isArray(sec?.items) ? sec.items : [];
+    for (const rawItem of items) {
+      const item = String(rawItem || '');
       const colonIdx = item.indexOf('：');
       if (colonIdx > 0 && colonIdx <= 22) {
         const title = item.slice(0, colonIdx).trim();
@@ -255,8 +331,10 @@ function extractWhatsNewCards(
   }
 
   if (cards.length < 4) {
-    for (const sec of release.sections) {
-      const remaining = sec.items.filter((item) => {
+    for (const sec of sections) {
+      const items = Array.isArray(sec?.items) ? sec.items : [];
+      const remaining = items.filter((rawItem) => {
+        const item = String(rawItem || '');
         const colonIdx = item.indexOf('：');
         return !(colonIdx > 0 && colonIdx <= 22);
       });
@@ -276,7 +354,7 @@ function extractWhatsNewCards(
 
   if (cards.length === 0 && release.summary) {
     cards.push({
-      title: `${release.title} 核心更新`,
+      title: `${release.title || '最新版本'} 核心更新`,
       desc: release.summary
     });
   }
@@ -482,24 +560,23 @@ const REVIEWS: ReviewItem[] = [
   }
 ];
 
-function getViewFromLocation(): PageView {
-  const params = new URLSearchParams(window.location.search);
-  const queryTab = (params.get('tab') || params.get('type') || '').toLowerCase();
-  if (queryTab === 'terms') return 'terms';
-  if (queryTab === 'privacy') return 'privacy';
-  if (queryTab === 'releases' || queryTab === 'changelog') return 'releases';
-
-  const hash = window.location.hash.replace('#', '').toLowerCase();
-  if (hash === 'releases' || hash === 'changelog') return 'releases';
-  if (hash === 'terms') return 'terms';
-  if (hash === 'privacy') return 'privacy';
+function getInitialView(): PageView {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const queryTab = (params.get('tab') || params.get('type') || '').toLowerCase();
+    if (queryTab === 'terms') return 'terms';
+    if (queryTab === 'privacy') return 'privacy';
+    if (queryTab === 'releases' || queryTab === 'changelog') return 'releases';
+  } catch {
+    // ignore
+  }
   return 'home';
 }
 
-export default function App() {
+function AppContent() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const [pageView, setPageView] = useState<PageView>(getViewFromLocation);
+  const [pageView, setPageView] = useState<PageView>(getInitialView);
   const [showStickyBar, setShowStickyBar] = useState(false);
 
   // Real-time GitHub Releases state (never serve stale localStorage)
@@ -515,7 +592,7 @@ export default function App() {
         // ignore
       }
 
-      let parsedLogs: ReleaseLogItem[] | null = null;
+      let parsedLogs: ReleaseLogItem[] = [];
       const bust = Date.now();
 
       // 1. Direct real-time fetch from GitHub Releases API with cache-busting & cache: no-store
@@ -527,22 +604,15 @@ export default function App() {
           }
         });
         if (res.ok) {
-          const rawList: GitHubRawRelease[] = await res.json();
-          if (Array.isArray(rawList) && rawList.length > 0) {
-            const published = rawList.filter((r) => !r.draft);
-            if (published.length > 0) {
-              parsedLogs = published.map((item, idx) =>
-                parseGitHubRelease(item, idx)
-              );
-            }
-          }
+          const rawList = await res.json();
+          parsedLogs = normalizeReleaseList(rawList);
         }
       } catch {
         // Fallback to server-side proxy if client cannot reach api.github.com directly
       }
 
       // 2. Fallback to server-side / edge proxy endpoint (/api/releases)
-      if (!parsedLogs) {
+      if (parsedLogs.length === 0) {
         try {
           const proxyRes = await fetch(`/api/releases?refresh=1&_t=${bust}`, {
             cache: 'no-store'
@@ -550,16 +620,30 @@ export default function App() {
           const contentType = proxyRes.headers.get('content-type') || '';
           if (proxyRes.ok && contentType.includes('application/json')) {
             const proxyData = await proxyRes.json();
-            if (Array.isArray(proxyData?.releases) && proxyData.releases.length > 0) {
-              parsedLogs = proxyData.releases;
-            }
+            parsedLogs = normalizeReleaseList(proxyData?.releases);
           }
         } catch {
           // ignore
         }
       }
 
-      if (parsedLogs && parsedLogs.length > 0) {
+      // 3. Fallback to /content.json if both direct GitHub API and /api/releases are unreachable on mobile carrier
+      if (parsedLogs.length === 0) {
+        try {
+          const contentRes = await fetch(`/content.json?_t=${bust}`, {
+            cache: 'no-store'
+          });
+          const contentType = contentRes.headers.get('content-type') || '';
+          if (contentRes.ok && contentType.includes('application/json')) {
+            const contentData = await contentRes.json();
+            parsedLogs = normalizeReleaseList(contentData?.changelog?.releases);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (parsedLogs.length > 0) {
         setReleaseLogs(parsedLogs);
       }
     } catch {
@@ -573,12 +657,19 @@ export default function App() {
     syncReleasesFromGitHub();
   }, [syncReleasesFromGitHub]);
 
-  const latestRelease = releaseLogs[0] || FALLBACK_RELEASE_LOGS[0];
-  const latestVersion = latestRelease.version;
+  const safeReleaseLogs =
+    Array.isArray(releaseLogs) && releaseLogs.length > 0
+      ? releaseLogs
+      : FALLBACK_RELEASE_LOGS;
+  const latestRelease = safeReleaseLogs[0] || FALLBACK_RELEASE_LOGS[0];
+  const latestVersion = String(latestRelease?.version || 'v3.1.0');
   const latestVersionNum = latestVersion.replace(/^v/i, '');
   const whatsNewCards = extractWhatsNewCards(latestRelease);
-  const latestApkAsset = latestRelease.assets.find((a) =>
-    a.name.toLowerCase().endsWith('.apk')
+  const latestAssets = Array.isArray(latestRelease?.assets)
+    ? latestRelease.assets
+    : [];
+  const latestApkAsset = latestAssets.find((a) =>
+    String(a?.name || '').toLowerCase().endsWith('.apk')
   );
 
   // Horizontal drag-to-scroll state
@@ -592,39 +683,80 @@ export default function App() {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Clean up any leftover #privacy / #terms / #releases URL hash on mount so refresh always shows Home page
   useEffect(() => {
-    const onHashChange = () => {
-      const nextView = getViewFromLocation();
-      setPageView(nextView);
-      if (nextView !== 'home') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+    try {
+      const hash = window.location.hash.replace('#', '').toLowerCase();
+      if (hash === 'privacy' || hash === 'terms' || hash === 'releases' || hash === 'changelog') {
+        window.history.replaceState(
+          { pageView: 'home' },
+          '',
+          window.location.pathname + window.location.search
+        );
       }
+    } catch {
+      // ignore
+    }
+
+    const onPopState = (e: PopStateEvent) => {
+      const stateView = e.state?.pageView as PageView | undefined;
+      if (
+        stateView === 'home' ||
+        stateView === 'releases' ||
+        stateView === 'terms' ||
+        stateView === 'privacy'
+      ) {
+        setPageView(stateView);
+      } else {
+        setPageView(getInitialView());
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    window.addEventListener('hashchange', onHashChange);
-    window.addEventListener('popstate', onHashChange);
+    window.addEventListener('popstate', onPopState);
     return () => {
-      window.removeEventListener('hashchange', onHashChange);
-      window.removeEventListener('popstate', onHashChange);
+      window.removeEventListener('popstate', onPopState);
     };
   }, []);
 
   const openReleasesPage = () => {
     setPageView('releases');
-    window.history.pushState(null, '', '#releases');
+    try {
+      window.history.pushState(
+        { pageView: 'releases' },
+        '',
+        window.location.pathname + window.location.search
+      );
+    } catch {
+      // ignore
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
     syncReleasesFromGitHub();
   };
 
   const openPolicyPage = (tab: 'terms' | 'privacy') => {
     setPageView(tab);
-    window.history.pushState(null, '', `#${tab}`);
+    try {
+      window.history.pushState(
+        { pageView: tab },
+        '',
+        window.location.pathname + window.location.search
+      );
+    } catch {
+      // ignore
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const closeSubPage = () => {
     setPageView('home');
-    if (window.location.hash) {
-      window.history.pushState(null, '', window.location.pathname);
+    try {
+      window.history.pushState(
+        { pageView: 'home' },
+        '',
+        window.location.pathname
+      );
+    } catch {
+      // ignore
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1362,128 +1494,139 @@ export default function App() {
 
             {/* GitHub Releases Timeline List */}
             <div id="changelog-section" className="divide-y divide-[#E5E5EA]">
-              {releaseLogs.map((rel) => (
-                <article
-                  key={`${rel.tag}-${rel.version}`}
-                  className="py-5 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-8"
-                >
-                  {/* Left Column: Version Tag, Date & GitHub Tag Link */}
-                  <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-start justify-between lg:justify-start gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[19px] sm:text-[22px] font-bold text-[#1C1C1E] font-mono tabular-nums">
-                        {rel.version}
-                      </span>
-                      {rel.isLatest && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E8F8EE] text-[#1D9E53] border border-[#1D9E53]/20 whitespace-nowrap">
-                          Latest
+              {safeReleaseLogs.map((rel, rIdx) => {
+                const relSections = Array.isArray(rel?.sections) ? rel.sections : [];
+                const relAssets = Array.isArray(rel?.assets) ? rel.assets : [];
+                return (
+                  <article
+                    key={`${rel?.tag || rIdx}-${rel?.version || rIdx}`}
+                    className="py-5 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-8"
+                  >
+                    {/* Left Column: Version Tag, Date & GitHub Tag Link */}
+                    <div className="lg:col-span-3 flex lg:flex-col items-center lg:items-start justify-between lg:justify-start gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[19px] sm:text-[22px] font-bold text-[#1C1C1E] font-mono tabular-nums">
+                          {rel?.version || 'v3.1.0'}
                         </span>
-                      )}
-                    </div>
+                        {rel?.isLatest && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E8F8EE] text-[#1D9E53] border border-[#1D9E53]/20 whitespace-nowrap">
+                            Latest
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="flex lg:flex-col items-center lg:items-start gap-2.5 lg:gap-1 text-[12.5px] sm:text-[13px] text-[#8E8E93]">
-                      <span className="font-mono tabular-nums whitespace-nowrap">{rel.date}</span>
-                      <a
-                        href={rel.htmlUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#007AFF] hover:underline font-mono text-[12px] whitespace-nowrap"
-                      >
-                        <Tag className="w-3 h-3 shrink-0" />
-                        <span>{rel.tag}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Right Column: Changelog Details & Release Assets */}
-                  <div className="lg:col-span-9">
-                    <div className="bg-[#F2F2F7]/65 rounded-[18px] sm:rounded-[22px] p-4 sm:p-6 space-y-3.5 sm:space-y-4 border border-black/[0.03]">
-                      <div className="flex items-start sm:items-center justify-between gap-2 border-b border-[#E5E5EA] pb-3">
-                        <h2 className="text-[16px] sm:text-[18px] font-bold text-[#1C1C1E] leading-snug">
-                          {rel.title}
-                        </h2>
+                      <div className="flex lg:flex-col items-center lg:items-start gap-2.5 lg:gap-1 text-[12.5px] sm:text-[13px] text-[#8E8E93]">
+                        <span className="font-mono tabular-nums whitespace-nowrap">
+                          {rel?.date || ''}
+                        </span>
                         <a
-                          href={rel.htmlUrl}
+                          href={rel?.htmlUrl || GITHUB_RELEASES_URL}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[12px] text-[#007AFF] hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap mt-0.5 sm:mt-0"
+                          className="inline-flex items-center gap-1 text-[#007AFF] hover:underline font-mono text-[12px] whitespace-nowrap"
                         >
-                          <span>GitHub</span>
+                          <Tag className="w-3 h-3 shrink-0" />
+                          <span>{rel?.tag || rel?.version || 'release'}</span>
                           <ExternalLink className="w-3 h-3 shrink-0" />
                         </a>
                       </div>
-
-                      {rel.summary && (
-                        <p className="text-[13.5px] sm:text-[14px] text-[#3A3A3C] leading-relaxed">
-                          {rel.summary}
-                        </p>
-                      )}
-
-                      {rel.sections.length > 0 && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {rel.sections.map((sec, sIdx) => (
-                            <div
-                              key={sIdx}
-                              className={`space-y-1.5 sm:space-y-2 ${
-                                rel.sections.length === 1 ? 'md:col-span-2' : ''
-                              }`}
-                            >
-                              {sec.heading && (
-                                <h3 className="text-[13px] font-bold text-[#1C1C1E] tracking-tight">
-                                  {sec.heading}
-                                </h3>
-                              )}
-                              <ul className="space-y-1.5 text-[13.5px] text-[#3A3A3C] leading-relaxed">
-                                {sec.items.map((item, iIdx) => (
-                                  <li key={iIdx} className="flex items-start gap-2">
-                                    <span className="text-[#007AFF] font-bold select-none mt-0.5 shrink-0">
-                                      ·
-                                    </span>
-                                    <span className="break-words">{item}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {rel.note && (
-                        <div className="pt-2 border-t border-[#E5E5EA]/80 text-[12px] sm:text-[12.5px] text-[#8E8E93] leading-relaxed">
-                          {rel.note}
-                        </div>
-                      )}
-
-                      {/* Assets Bar */}
-                      {rel.assets.length > 0 && (
-                        <div className="pt-3 border-t border-[#E5E5EA] flex flex-wrap items-center gap-2">
-                          <span className="text-[12px] font-semibold text-[#8E8E93] inline-flex items-center gap-1 mr-1 whitespace-nowrap">
-                            <Package className="w-3.5 h-3.5 shrink-0" />
-                            <span>构建产物:</span>
-                          </span>
-                          {rel.assets.map((asset) => (
-                            <a
-                              key={asset.name}
-                              href={asset.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg bg-white border border-black/[0.07] hover:border-[#007AFF] text-[11.5px] sm:text-[12px] text-[#1C1C1E] font-mono transition-colors max-w-full"
-                            >
-                              <Download className="w-3 h-3 text-[#007AFF] shrink-0" />
-                              <span className="truncate max-w-[180px] sm:max-w-none">
-                                {asset.name}
-                              </span>
-                              <span className="text-[#8E8E93] text-[11px] shrink-0">
-                                ({asset.size})
-                              </span>
-                            </a>
-                          ))}
-                        </div>
-                      )}
                     </div>
-                  </div>
-                </article>
-              ))}
+
+                    {/* Right Column: Changelog Details & Release Assets */}
+                    <div className="lg:col-span-9">
+                      <div className="bg-[#F2F2F7]/65 rounded-[18px] sm:rounded-[22px] p-4 sm:p-6 space-y-3.5 sm:space-y-4 border border-black/[0.03]">
+                        <div className="flex items-start sm:items-center justify-between gap-2 border-b border-[#E5E5EA] pb-3">
+                          <h2 className="text-[16px] sm:text-[18px] font-bold text-[#1C1C1E] leading-snug">
+                            {rel?.title || `工小湖 ${rel?.version || ''}`}
+                          </h2>
+                          <a
+                            href={rel?.htmlUrl || GITHUB_RELEASES_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[12px] text-[#007AFF] hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap mt-0.5 sm:mt-0"
+                          >
+                            <span>GitHub</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        </div>
+
+                        {rel?.summary && (
+                          <p className="text-[13.5px] sm:text-[14px] text-[#3A3A3C] leading-relaxed">
+                            {rel.summary}
+                          </p>
+                        )}
+
+                        {relSections.length > 0 && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {relSections.map((sec, sIdx) => {
+                              const secItems = Array.isArray(sec?.items) ? sec.items : [];
+                              return (
+                                <div
+                                  key={sIdx}
+                                  className={`space-y-1.5 sm:space-y-2 ${
+                                    relSections.length === 1 ? 'md:col-span-2' : ''
+                                  }`}
+                                >
+                                  {sec?.heading && (
+                                    <h3 className="text-[13px] font-bold text-[#1C1C1E] tracking-tight">
+                                      {sec.heading}
+                                    </h3>
+                                  )}
+                                  <ul className="space-y-1.5 text-[13.5px] text-[#3A3A3C] leading-relaxed">
+                                    {secItems.map((item, iIdx) => (
+                                      <li key={iIdx} className="flex items-start gap-2">
+                                        <span className="text-[#007AFF] font-bold select-none mt-0.5 shrink-0">
+                                          ·
+                                        </span>
+                                        <span className="break-words">{String(item || '')}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {rel?.note && (
+                          <div className="pt-2 border-t border-[#E5E5EA]/80 text-[12px] sm:text-[12.5px] text-[#8E8E93] leading-relaxed">
+                            {rel.note}
+                          </div>
+                        )}
+
+                        {/* Assets Bar */}
+                        {relAssets.length > 0 && (
+                          <div className="pt-3 border-t border-[#E5E5EA] flex flex-wrap items-center gap-2">
+                            <span className="text-[12px] font-semibold text-[#8E8E93] inline-flex items-center gap-1 mr-1 whitespace-nowrap">
+                              <Package className="w-3.5 h-3.5 shrink-0" />
+                              <span>构建产物:</span>
+                            </span>
+                            {relAssets.map((asset, aIdx) => (
+                              <a
+                                key={asset?.name || aIdx}
+                                href={asset?.url || GITHUB_RELEASES_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg bg-white border border-black/[0.07] hover:border-[#007AFF] text-[11.5px] sm:text-[12px] text-[#1C1C1E] font-mono transition-colors max-w-full"
+                              >
+                                <Download className="w-3 h-3 text-[#007AFF] shrink-0" />
+                                <span className="truncate max-w-[180px] sm:max-w-none">
+                                  {asset?.name || 'download'}
+                                </span>
+                                {asset?.size && (
+                                  <span className="text-[#8E8E93] text-[11px] shrink-0">
+                                    ({asset.size})
+                                  </span>
+                                )}
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
 
             <div className="py-6 text-center text-xs text-[#8E8E93]">
@@ -2127,3 +2270,65 @@ export default function App() {
     </div>
   );
 }
+
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    try {
+      localStorage.removeItem(RELEASES_CACHE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen w-full bg-white text-[#1C1C1E] flex flex-col items-center justify-center p-6 text-center space-y-4">
+          <img
+            src={LOGO_URL}
+            onError={(e) => {
+              if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                e.currentTarget.src = LOGO_FALLBACK_URL;
+              }
+            }}
+            alt="工小湖"
+            className="w-16 h-16 rounded-2xl border border-black/[0.08] p-1 bg-white"
+          />
+          <h1 className="text-lg font-bold">工小湖</h1>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false });
+              window.location.href = window.location.pathname;
+            }}
+            className="px-5 py-2 rounded-full bg-[#007AFF] text-white text-sm font-semibold cursor-pointer"
+          >
+            重新加载页面
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function App() {
+  return (
+    <AppErrorBoundary>
+      <AppContent />
+    </AppErrorBoundary>
+  );
+}
+

@@ -263,19 +263,7 @@ async function main() {
     'utf8'
   );
 
-  // 3. Update index.html embedded scripts
-  let indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  indexHtml = indexHtml.replace(
-    /<script id="gxh-changelog-md" type="text\/markdown">[\s\S]*?<\/script>/,
-    `<script id="gxh-changelog-md" type="text/markdown">\n${changelogMd}\n    </script>`
-  );
-  indexHtml = indexHtml.replace(
-    /<script id="gxh-content-json" type="application\/json">[\s\S]*?<\/script>/,
-    `<script id="gxh-content-json" type="application/json">\n${JSON.stringify(contentJson, null, 2)}\n    </script>`
-  );
-  fs.writeFileSync(path.join(ROOT, 'index.html'), indexHtml, 'utf8');
-
-  // 4. Update src/data/docsData.ts
+  // 3. Update src/data/docsData.ts
   const docsDataPath = path.join(ROOT, 'src', 'data', 'docsData.ts');
   if (fs.existsSync(docsDataPath)) {
     let docsData = fs.readFileSync(docsDataPath, 'utf8');
