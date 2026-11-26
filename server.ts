@@ -235,22 +235,18 @@ function buildChangelogMarkdown(releases: ReleaseLogItem[]): string {
   return lines.join('\n').trim() + '\n';
 }
 
-// In-memory cache (60 seconds TTL) for GitHub Releases
-let cachedReleases: ReleaseLogItem[] | null = null;
-let lastFetchTimestamp = 0;
-const CACHE_TTL_MS = 60 * 1000;
+// Always fetch live from GitHub Releases (with memory fallback only if GitHub is unreachable)
+let lastKnownReleases: ReleaseLogItem[] | null = null;
 
-async function getLiveGitHubReleases(forceRefresh = false): Promise<ReleaseLogItem[]> {
-  const now = Date.now();
-  if (!forceRefresh && cachedReleases && now - lastFetchTimestamp < CACHE_TTL_MS) {
-    return cachedReleases;
-  }
-
+async function getLiveGitHubReleases(): Promise<ReleaseLogItem[]> {
   try {
-    const res = await fetch(GITHUB_RELEASES_API, {
+    const res = await fetch(`${GITHUB_RELEASES_API}?per_page=30&_t=${Date.now()}`, {
+      cache: 'no-store',
       headers: {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'GongXiaoHu-Server/3.1.0'
+        'User-Agent': 'GongXiaoHu-Server/3.1.0',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        Pragma: 'no-cache'
       }
     });
     if (res.ok) {
@@ -258,19 +254,18 @@ async function getLiveGitHubReleases(forceRefresh = false): Promise<ReleaseLogIt
       if (Array.isArray(rawList) && rawList.length > 0) {
         const published = rawList.filter((r) => !r.draft);
         if (published.length > 0) {
-          cachedReleases = published.map((item, idx) =>
+          lastKnownReleases = published.map((item, idx) =>
             parseGitHubRelease(item, idx)
           );
-          lastFetchTimestamp = now;
-          return cachedReleases;
+          return lastKnownReleases;
         }
       }
     }
   } catch {
-    // Fallback to cached or local public/content.json on network error
+    // Fallback to lastKnownReleases or public/content.json on network error
   }
 
-  if (cachedReleases) return cachedReleases;
+  if (lastKnownReleases) return lastKnownReleases;
 
   try {
     const fallbackJson = JSON.parse(
@@ -298,10 +293,10 @@ async function startServer() {
   });
 
   // 1. Live Releases JSON endpoint (/api/releases)
-  app.get('/api/releases', async (req, res) => {
-    const force = req.query.refresh === '1' || req.query.force === 'true';
-    const releases = await getLiveGitHubReleases(force);
+  app.get('/api/releases', async (_req, res) => {
+    const releases = await getLiveGitHubReleases();
     const latest = releases[0];
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.json({
       repo: GITHUB_REPO,
       syncedAt: new Date().toISOString(),
@@ -313,9 +308,8 @@ async function startServer() {
   });
 
   // 2. Dynamic /content.json and /api/content (merges live GitHub Releases + terms.md + privacy.md)
-  const handleContentJson = async (req: express.Request, res: express.Response) => {
-    const force = req.query.refresh === '1' || req.query.force === 'true';
-    const releases = await getLiveGitHubReleases(force);
+  const handleContentJson = async (_req: express.Request, res: express.Response) => {
+    const releases = await getLiveGitHubReleases();
     const latest = releases[0];
     const termsMd = fs.readFileSync(
       path.join(__dirname, 'public', 'terms.md'),
@@ -331,7 +325,7 @@ async function startServer() {
         : fs.readFileSync(path.join(__dirname, 'public', 'changelog.md'), 'utf8');
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.json({
       app: '工小湖',
       version: latest?.version ? latest.version.replace(/^v/i, '') : '3.1.0',
@@ -375,15 +369,14 @@ async function startServer() {
   app.get('/api/content', handleContentJson);
 
   // 3. Dynamic /changelog.md (always reflects live GitHub Releases in Markdown format)
-  app.get('/changelog.md', async (req, res) => {
-    const force = req.query.refresh === '1' || req.query.force === 'true';
-    const releases = await getLiveGitHubReleases(force);
+  app.get('/changelog.md', async (_req, res) => {
+    const releases = await getLiveGitHubReleases();
     const md =
       releases.length > 0
         ? buildChangelogMarkdown(releases)
         : fs.readFileSync(path.join(__dirname, 'public', 'changelog.md'), 'utf8');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.send(md);
   });
 

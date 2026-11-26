@@ -308,13 +308,12 @@ const FALLBACK_RELEASE_LOGS: ReleaseLogItem[] = [
         heading: '修复与优化',
         items: [
           '修复头歌多账号切换时因本地缓存导致关卡误报已通关的问题，改为以服务端实时状态为准。',
-          '自动识别纯 .txt 电脑端环境操作关卡并提供 PC 端引导。',
           '修复头歌参考弹窗代码高亮渲染导致的页面抽搐闪烁问题。',
           '优化参考弹窗收起逻辑：分析进行中关闭弹窗不中断进度，悬浮状态岛持续显示。'
         ]
       }
     ],
-    note: '注：参考功能需关联头歌账号（支持端内手机号快捷登录/注册），内容仅供学习参考.',
+    note: '注：参考功能需关联头歌账号（支持端内手机号快捷登录/注册），内容仅供学习参考。',
     assets: [
       {
         name: '__UNI__A896164__20261126172102.apk',
@@ -503,43 +502,26 @@ export default function App() {
   const [pageView, setPageView] = useState<PageView>(getViewFromLocation);
   const [showStickyBar, setShowStickyBar] = useState(false);
 
-  // Real-time GitHub Releases state (initialized from localStorage cache or fallback)
-  const [releaseLogs, setReleaseLogs] = useState<ReleaseLogItem[]>(() => {
-    try {
-      const cached = localStorage.getItem(RELEASES_CACHE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore storage read error
-    }
-    return FALLBACK_RELEASE_LOGS;
-  });
+  // Real-time GitHub Releases state (never serve stale localStorage)
+  const [releaseLogs, setReleaseLogs] = useState<ReleaseLogItem[]>(FALLBACK_RELEASE_LOGS);
   const [isSyncingReleases, setIsSyncingReleases] = useState(false);
 
   const syncReleasesFromGitHub = useCallback(async () => {
     setIsSyncingReleases(true);
     try {
-      // 1. Try server-side proxy endpoint (/api/releases) first
-      let parsedLogs: ReleaseLogItem[] | null = null;
       try {
-        const proxyRes = await fetch('/api/releases?refresh=1');
-        if (proxyRes.ok) {
-          const proxyData = await proxyRes.json();
-          if (Array.isArray(proxyData?.releases) && proxyData.releases.length > 0) {
-            parsedLogs = proxyData.releases;
-          }
-        }
+        localStorage.removeItem(RELEASES_CACHE_KEY);
       } catch {
-        // Fallback to direct GitHub API if static hosting
+        // ignore
       }
 
-      // 2. Fallback to direct GitHub Releases API
-      if (!parsedLogs) {
-        const res = await fetch(GITHUB_RELEASES_API, {
+      let parsedLogs: ReleaseLogItem[] | null = null;
+      const bust = Date.now();
+
+      // 1. Direct real-time fetch from GitHub Releases API with cache-busting & cache: no-store
+      try {
+        const res = await fetch(`${GITHUB_RELEASES_API}?per_page=30&_t=${bust}`, {
+          cache: 'no-store',
           headers: {
             Accept: 'application/vnd.github+json'
           }
@@ -555,18 +537,33 @@ export default function App() {
             }
           }
         }
+      } catch {
+        // Fallback to server-side proxy if client cannot reach api.github.com directly
+      }
+
+      // 2. Fallback to server-side / edge proxy endpoint (/api/releases)
+      if (!parsedLogs) {
+        try {
+          const proxyRes = await fetch(`/api/releases?refresh=1&_t=${bust}`, {
+            cache: 'no-store'
+          });
+          const contentType = proxyRes.headers.get('content-type') || '';
+          if (proxyRes.ok && contentType.includes('application/json')) {
+            const proxyData = await proxyRes.json();
+            if (Array.isArray(proxyData?.releases) && proxyData.releases.length > 0) {
+              parsedLogs = proxyData.releases;
+            }
+          }
+        } catch {
+          // ignore
+        }
       }
 
       if (parsedLogs && parsedLogs.length > 0) {
         setReleaseLogs(parsedLogs);
-        try {
-          localStorage.setItem(RELEASES_CACHE_KEY, JSON.stringify(parsedLogs));
-        } catch {
-          // ignore storage quota errors
-        }
       }
     } catch {
-      // keep cached or fallback releases when offline / rate-limited
+      // keep current state on network error
     } finally {
       setIsSyncingReleases(false);
     }
