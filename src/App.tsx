@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -13,6 +13,7 @@ import {
   History,
   Package,
   QrCode,
+  RefreshCw,
   Share,
   ShieldCheck,
   Sparkles,
@@ -25,10 +26,13 @@ type PageView = 'home' | 'releases' | 'terms' | 'privacy';
 
 const LOGO_URL = 'https://wework.qpic.cn/wwpic3az/121013_b5N-cfkWQ6CtmCI_1792308181/0';
 const LOGO_FALLBACK_URL = '/blog-assets/logo_official.png';
-const GITHUB_URL = 'https://github.com/StalinDev54/gongxiaohu';
-const GITHUB_RELEASES_URL = 'https://github.com/StalinDev54/gongxiaohu/releases';
+const GITHUB_REPO = 'StalinDev54/gongxiaohu';
+const GITHUB_URL = `https://github.com/${GITHUB_REPO}`;
+const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
+const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases`;
 const ANDROID_DOWNLOAD_URL = 'https://pan.quark.cn/s/236c3ee4c001#/list/share';
-const IOS_DOWNLOAD_URL = 'https://github.com/StalinDev54/gongxiaohu/releases';
+const IOS_DOWNLOAD_URL = GITHUB_RELEASES_URL;
+const RELEASES_CACHE_KEY = 'gxh_github_releases_cache_v1';
 
 interface ScreenshotItem {
   id: string;
@@ -54,6 +58,7 @@ interface ReleaseAssetItem {
   name: string;
   size: string;
   url: string;
+  downloadCount?: number;
 }
 
 interface ReleaseLogItem {
@@ -69,7 +74,217 @@ interface ReleaseLogItem {
   assets: ReleaseAssetItem[];
 }
 
-const RELEASE_LOGS: ReleaseLogItem[] = [
+interface GitHubRawAsset {
+  name?: string;
+  size?: number;
+  browser_download_url?: string;
+  download_count?: number;
+}
+
+interface GitHubRawRelease {
+  tag_name?: string;
+  name?: string;
+  published_at?: string;
+  created_at?: string;
+  html_url?: string;
+  body?: string;
+  draft?: boolean;
+  assets?: GitHubRawAsset[];
+}
+
+function cleanMdInline(text: string): string {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
+}
+
+function parseGitHubRelease(raw: GitHubRawRelease, index: number): ReleaseLogItem {
+  const nameStr = (raw.name || raw.tag_name || '').trim();
+  const verMatch =
+    nameStr.match(/(\d+\.\d+(?:\.\d+)?)/) ||
+    (raw.tag_name || '').match(/(\d+\.\d+(?:\.\d+)?)/);
+  const version = verMatch ? `v${verMatch[1]}` : raw.tag_name || nameStr;
+
+  const publishedDate = raw.published_at || raw.created_at || '';
+  const date = publishedDate
+    ? new Date(publishedDate).toLocaleDateString('sv-SE', {
+        timeZone: 'Asia/Shanghai'
+      })
+    : '';
+
+  const rawBody = (raw.body || '').replace(/\r\n/g, '\n').trim();
+  const lines = rawBody.split('\n');
+
+  const summaryParts: string[] = [];
+  const sections: ReleaseSection[] = [];
+  let currentSection: ReleaseSection | null = null;
+  const noteParts: string[] = [];
+  let lastBulletHasColonOnly = false;
+  let lastBulletPrefix = '';
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    // Skip top title line if it just repeats 工小湖 vX.X.X or 更新日志
+    if (
+      i === 0 &&
+      (/^#{1,2}\s+/.test(trimmed) ||
+        (/工小湖/.test(trimmed) && /更新日志$/.test(trimmed)))
+    ) {
+      continue;
+    }
+
+    // Blockquote note (> ...)
+    if (trimmed.startsWith('>')) {
+      noteParts.push(cleanMdInline(trimmed.replace(/^>\s*/, '')));
+      continue;
+    }
+
+    // Markdown heading (### ...) or bracket heading (【...】)
+    const mdHeading = trimmed.match(/^#{2,4}\s+(.+)$/);
+    const bracketHeading = trimmed.match(/^【(.+)】$/);
+    if (mdHeading || bracketHeading) {
+      const headingText = cleanMdInline(
+        mdHeading ? mdHeading[1] : bracketHeading![1]
+      );
+      currentSection = { heading: headingText, items: [] };
+      sections.push(currentSection);
+      lastBulletHasColonOnly = false;
+      continue;
+    }
+
+    // Bullet item (- / * / • / +) including nested indented bullets
+    const isIndented = /^\s{2,}[-*•+]\s+/.test(rawLine);
+    const bulletMatch = trimmed.match(/^[-*•+]\s+(.+)$/);
+
+    if (bulletMatch) {
+      const itemText = cleanMdInline(bulletMatch[1]);
+      if (!currentSection) {
+        currentSection = { heading: '更新内容', items: [] };
+        sections.push(currentSection);
+      }
+      if (!isIndented && /[：:]$/.test(itemText)) {
+        lastBulletHasColonOnly = true;
+        lastBulletPrefix = itemText.replace(/[：:]$/, '');
+      } else if (isIndented && lastBulletHasColonOnly) {
+        currentSection.items.push(`${lastBulletPrefix}：${itemText}`);
+      } else {
+        if (!isIndented) {
+          lastBulletHasColonOnly = false;
+          lastBulletPrefix = '';
+        }
+        currentSection.items.push(itemText);
+      }
+      continue;
+    }
+
+    // Plain text line
+    const cleanedLine = cleanMdInline(trimmed);
+    if (!currentSection && sections.length === 0) {
+      summaryParts.push(cleanedLine);
+    } else if (currentSection) {
+      currentSection.items.push(cleanedLine);
+    }
+  }
+
+  let summary: string | undefined;
+  if (sections.length === 0 && summaryParts.length > 1) {
+    sections.push({
+      heading: '更新内容',
+      items: summaryParts
+    });
+  } else if (summaryParts.length > 0) {
+    summary = summaryParts.join(' ');
+  }
+
+  const assets: ReleaseAssetItem[] = Array.isArray(raw.assets)
+    ? raw.assets.map((a) => ({
+        name: a.name || 'release-asset',
+        size: `${((a.size || 0) / (1024 * 1024)).toFixed(1)} MB`,
+        url: a.browser_download_url || raw.html_url || GITHUB_RELEASES_URL,
+        downloadCount: a.download_count
+      }))
+    : [];
+
+  const normalizedTitle = /^工小湖/i.test(nameStr)
+    ? nameStr.replace(/^工小湖\s*v?/i, '工小湖 v')
+    : `工小湖 ${version}`;
+
+  return {
+    version,
+    tag: raw.tag_name || version,
+    title: normalizedTitle,
+    date,
+    isLatest: index === 0,
+    htmlUrl: raw.html_url || GITHUB_RELEASES_URL,
+    summary,
+    sections,
+    note: noteParts.length > 0 ? noteParts.join(' ') : undefined,
+    assets
+  };
+}
+
+function extractWhatsNewCards(
+  release: ReleaseLogItem
+): Array<{ title: string; desc: string }> {
+  const cards: Array<{ title: string; desc: string }> = [];
+  const seenTitles = new Set<string>();
+
+  for (const sec of release.sections) {
+    for (const item of sec.items) {
+      const colonIdx = item.indexOf('：');
+      if (colonIdx > 0 && colonIdx <= 22) {
+        const title = item.slice(0, colonIdx).trim();
+        const desc = item.slice(colonIdx + 1).trim();
+        if (!seenTitles.has(title) && desc) {
+          seenTitles.add(title);
+          cards.push({ title, desc });
+        } else if (seenTitles.has(title) && desc) {
+          const existing = cards.find((c) => c.title === title);
+          if (existing && existing.desc.length < 75) {
+            existing.desc = `${existing.desc.replace(/[。；]$/, '')}；${desc}`;
+          }
+        }
+      }
+      if (cards.length >= 4) break;
+    }
+    if (cards.length >= 4) break;
+  }
+
+  if (cards.length < 4) {
+    for (const sec of release.sections) {
+      const remaining = sec.items.filter((item) => {
+        const colonIdx = item.indexOf('：');
+        return !(colonIdx > 0 && colonIdx <= 22);
+      });
+      if (remaining.length > 0) {
+        const title = sec.heading || '体验优化与问题修复';
+        if (!seenTitles.has(title)) {
+          seenTitles.add(title);
+          cards.push({
+            title,
+            desc: remaining.slice(0, 2).join(' ')
+          });
+        }
+      }
+      if (cards.length >= 4) break;
+    }
+  }
+
+  if (cards.length === 0 && release.summary) {
+    cards.push({
+      title: `${release.title} 核心更新`,
+      desc: release.summary
+    });
+  }
+
+  return cards.slice(0, 4);
+}
+
+const FALLBACK_RELEASE_LOGS: ReleaseLogItem[] = [
   {
     version: 'v3.1.0',
     tag: '3.10',
@@ -84,7 +299,8 @@ const RELEASE_LOGS: ReleaseLogItem[] = [
           '雨课堂随堂参考：上线自动参考功能（支持深度 / 快速双模式），全等级会员可用、Pro 不限次数，全体用户获赠 3 次体验次数；新增全屏流光与课件柔和流光动效。',
           '课件导出与刷题回顾：支持课堂课件一键导出保存，支持历史参考题目重温与错题重练。',
           '头歌实训参考与自动通关：实训关卡新增思路参考，自动审题、彩色语法高亮呈现，完成后并发填入并提交评测；评测未通过支持带最新报错继续参考；客观题同步展示逐题解析。',
-          '头歌一键自动模式：课堂与班级作业列表支持长按开启一键自动模式，循环参考直至通关（可随时中止）；开放底部答疑入口并解除输入框字数限制。',
+          '头歌实训参考与自动通关：课堂与班级作业列表支持长按开启一键自动模式，循环参考直至通关（可随时中止）。',
+          '头歌实训参考与自动通关：开放底部答疑入口并解除输入框字数限制。',
           '头歌手机验证码登录：支持手机号 + 短信验证码快捷登录，优化登录弹窗层级，去除嵌套 Tab。'
         ]
       },
@@ -98,73 +314,65 @@ const RELEASE_LOGS: ReleaseLogItem[] = [
         ]
       }
     ],
-    note: '注：参考功能需关联头歌账号（支持端内手机号快捷登录/注册），内容仅供学习参考。',
+    note: '注：参考功能需关联头歌账号（支持端内手机号快捷登录/注册），内容仅供学习参考.',
     assets: [
       {
         name: '__UNI__A896164__20261126172102.apk',
-        size: '15.8 MB',
-        url: 'https://github.com/StalinDev54/gongxiaohu/releases/tag/3.10'
+        size: '15.5 MB',
+        url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/3.10/__UNI__A896164__20261126172102.apk'
       }
     ]
   },
   {
-    version: 'v3.0.0',
+    version: 'v3.0',
     tag: '3.0',
-    title: '工小湖 3.0',
+    title: '工小湖 v3.0',
     date: '2026-11-17',
     htmlUrl: 'https://github.com/StalinDev54/gongxiaohu/releases/tag/3.0',
     summary:
-      '工小湖 3.0 正式上线，新增支持头歌（EduCoder）实践教学系统。持续优化功能与服务体验。',
-    sections: [
-      {
-        heading: '核心更新',
-        items: [
-          '新增支持头歌（EduCoder）系统，一站式同步实训课程、实践关卡与课堂任务。',
-          '升级跨端统一架构，同步发布 Android（.apk）与 iOS（.ipa）3.0 客户端安装包。'
-        ]
-      }
-    ],
+      '工小湖 3.0 已正式上线，新增支持头歌（EduCoder）系统。我们将持续优化功能与服务，您的每一份赞助都是项目持续运营和发展的动力。',
+    sections: [],
     assets: [
-      {
-        name: '__UNI__A896164__20261117103934.apk',
-        size: '15.7 MB',
-        url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/3.0/__UNI__A896164__20261117103934.apk'
-      },
       {
         name: '__UNI__A896164_1117110406.ipa',
         size: '10.6 MB',
         url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/3.0/__UNI__A896164_1117110406.ipa'
+      },
+      {
+        name: '__UNI__A896164__20261117103934.apk',
+        size: '15.7 MB',
+        url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/3.0/__UNI__A896164__20261117103934.apk'
       }
     ]
   },
   {
     version: 'v2.1.0',
     tag: '2.1.0',
-    title: '工小湖 2.1.0',
+    title: '工小湖 v2.1.0',
     date: '2026-10-25',
     htmlUrl: 'https://github.com/StalinDev54/gongxiaohu/releases/tag/2.1.0',
     sections: [
       {
         heading: '雨课堂',
         items: [
-          '新增手机短信验证码免密登录，无需扫码。',
-          '接入腾讯防水墙人机验证，适配 App 与小程序双端。',
-          '支持多服务器节点切换（通用版 / 高校定制节点）。',
-          '上课列表与课堂交互全面改用官方直连，响应更稳定。'
+          '新增手机短信验证码免密登录，无需扫码',
+          '接入腾讯防水墙人机验证，适配 App 与小程序双端',
+          '支持多服务器节点切换（通用版 / 高校定制节点）',
+          '上课列表与课堂交互全面改用官方直连，响应更稳定'
         ]
       },
       {
         heading: '诊断与工具',
         items: [
-          '新增「服务与网络状态」诊断页（关于页连续点击版本号 5 次进入）。',
-          '支持雨课堂官方节点与网络链路的实时测速排查。'
+          '新增「服务与网络状态」诊断页（关于页连续点击版本号 5 次进入）',
+          '支持雨课堂官方节点与网络链路的实时测速排查'
         ]
       },
       {
         heading: '优化与修复',
         items: [
-          '优化雨课堂会话持久化与多账号切换，修复偶现掉登录态问题。',
-          '精简后端中继冗余，降低网络通信耗时。'
+          '优化雨课堂会话持久化与多账号切换，修复偶现掉登录态问题',
+          '精简后端中继冗余，降低网络通信耗时'
         ]
       }
     ],
@@ -184,29 +392,29 @@ const RELEASE_LOGS: ReleaseLogItem[] = [
   {
     version: 'v2.0.1',
     tag: '生产',
-    title: '工小湖 2.0.1',
+    title: '工小湖 v2.0.1',
     date: '2026-10-18',
     htmlUrl: 'https://github.com/StalinDev54/gongxiaohu/releases/tag/%E7%94%9F%E4%BA%A7',
     sections: [
       {
-        heading: '修复与构建',
+        heading: '更新内容',
         items: [
-          '修复安卓端上课无法进入填空题渲染单题的问题。',
-          '修复课堂投票题无法多选的问题。',
-          '新增 iOS 客户端安装包（.ipa）构建支持。'
+          '修复安卓上课无法进入',
+          '填空题渲染单题，投票无法多选；',
+          '新增iOS包'
         ]
       }
     ],
     assets: [
       {
-        name: '__UNI__A896164__20261018210417.apk',
-        size: '15.4 MB',
-        url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/%E7%94%9F%E4%BA%A7/__UNI__A896164__20261018210417.apk'
+        name: '__UNI__A896164_1020204100.ipa',
+        size: '10.5 MB',
+        url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/%E7%94%9F%E4%BA%A7/__UNI__A896164_1020204100.ipa'
       },
       {
-        name: '__UNI__A896164_1020204100.ipa',
-        size: '10.4 MB',
-        url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/%E7%94%9F%E4%BA%A7/__UNI__A896164_1020204100.ipa'
+        name: '__UNI__A896164__20261018210417.apk',
+        size: '15.3 MB',
+        url: 'https://github.com/StalinDev54/gongxiaohu/releases/download/%E7%94%9F%E4%BA%A7/__UNI__A896164__20261018210417.apk'
       }
     ]
   }
@@ -295,6 +503,87 @@ export default function App() {
   const [pageView, setPageView] = useState<PageView>(getViewFromLocation);
   const [showStickyBar, setShowStickyBar] = useState(false);
 
+  // Real-time GitHub Releases state (initialized from localStorage cache or fallback)
+  const [releaseLogs, setReleaseLogs] = useState<ReleaseLogItem[]>(() => {
+    try {
+      const cached = localStorage.getItem(RELEASES_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore storage read error
+    }
+    return FALLBACK_RELEASE_LOGS;
+  });
+  const [isSyncingReleases, setIsSyncingReleases] = useState(false);
+
+  const syncReleasesFromGitHub = useCallback(async () => {
+    setIsSyncingReleases(true);
+    try {
+      // 1. Try server-side proxy endpoint (/api/releases) first
+      let parsedLogs: ReleaseLogItem[] | null = null;
+      try {
+        const proxyRes = await fetch('/api/releases?refresh=1');
+        if (proxyRes.ok) {
+          const proxyData = await proxyRes.json();
+          if (Array.isArray(proxyData?.releases) && proxyData.releases.length > 0) {
+            parsedLogs = proxyData.releases;
+          }
+        }
+      } catch {
+        // Fallback to direct GitHub API if static hosting
+      }
+
+      // 2. Fallback to direct GitHub Releases API
+      if (!parsedLogs) {
+        const res = await fetch(GITHUB_RELEASES_API, {
+          headers: {
+            Accept: 'application/vnd.github+json'
+          }
+        });
+        if (res.ok) {
+          const rawList: GitHubRawRelease[] = await res.json();
+          if (Array.isArray(rawList) && rawList.length > 0) {
+            const published = rawList.filter((r) => !r.draft);
+            if (published.length > 0) {
+              parsedLogs = published.map((item, idx) =>
+                parseGitHubRelease(item, idx)
+              );
+            }
+          }
+        }
+      }
+
+      if (parsedLogs && parsedLogs.length > 0) {
+        setReleaseLogs(parsedLogs);
+        try {
+          localStorage.setItem(RELEASES_CACHE_KEY, JSON.stringify(parsedLogs));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+    } catch {
+      // keep cached or fallback releases when offline / rate-limited
+    } finally {
+      setIsSyncingReleases(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    syncReleasesFromGitHub();
+  }, [syncReleasesFromGitHub]);
+
+  const latestRelease = releaseLogs[0] || FALLBACK_RELEASE_LOGS[0];
+  const latestVersion = latestRelease.version;
+  const latestVersionNum = latestVersion.replace(/^v/i, '');
+  const whatsNewCards = extractWhatsNewCards(latestRelease);
+  const latestApkAsset = latestRelease.assets.find((a) =>
+    a.name.toLowerCase().endsWith('.apk')
+  );
+
   // Horizontal drag-to-scroll state
   const [isDragging, setIsDragging] = useState(false);
   const [startX, setStartX] = useState(0);
@@ -326,6 +615,7 @@ export default function App() {
     setPageView('releases');
     window.history.pushState(null, '', '#releases');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    syncReleasesFromGitHub();
   };
 
   const openPolicyPage = (tab: 'terms' | 'privacy') => {
@@ -1043,22 +1333,41 @@ export default function App() {
             <div className="pb-5 border-b border-[#E5E5EA] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
               <div className="space-y-1">
                 <div className="text-[12.5px] font-mono text-[#8E8E93] uppercase tracking-wider">
-                  Releases &amp; Changelog
+                  Releases &amp; Changelog · GitHub Live Sync
                 </div>
                 <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight text-[#1C1C1E]">
                   版本历史记录与发布日志
                 </h1>
               </div>
-              <p className="text-[13px] text-[#8E8E93]">
-                当前最新版本：<strong className="text-[#1C1C1E] font-semibold">v3.1.0</strong>（2026-11-26）
-              </p>
+              <div className="flex items-center gap-2 text-[13px] text-[#8E8E93]">
+                <span>
+                  当前最新版本：
+                  <strong className="text-[#1C1C1E] font-semibold">
+                    {latestRelease.version}
+                  </strong>
+                  {latestRelease.date ? `（${latestRelease.date}）` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={syncReleasesFromGitHub}
+                  disabled={isSyncingReleases}
+                  title="从 GitHub Releases 实时同步最新记录"
+                  className="p-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#007AFF] transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${
+                      isSyncingReleases ? 'animate-spin' : ''
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
             {/* GitHub Releases Timeline List */}
             <div id="changelog-section" className="divide-y divide-[#E5E5EA]">
-              {RELEASE_LOGS.map((rel) => (
+              {releaseLogs.map((rel) => (
                 <article
-                  key={rel.version}
+                  key={`${rel.tag}-${rel.version}`}
                   className="py-5 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-8"
                 >
                   {/* Left Column: Version Tag, Date & GitHub Tag Link */}
@@ -1113,32 +1422,34 @@ export default function App() {
                         </p>
                       )}
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {rel.sections.map((sec, sIdx) => (
-                          <div
-                            key={sIdx}
-                            className={`space-y-1.5 sm:space-y-2 ${
-                              rel.sections.length === 1 ? 'md:col-span-2' : ''
-                            }`}
-                          >
-                            {sec.heading && (
-                              <h3 className="text-[13px] font-bold text-[#1C1C1E] tracking-tight">
-                                {sec.heading}
-                              </h3>
-                            )}
-                            <ul className="space-y-1.5 text-[13.5px] text-[#3A3A3C] leading-relaxed">
-                              {sec.items.map((item, iIdx) => (
-                                <li key={iIdx} className="flex items-start gap-2">
-                                  <span className="text-[#007AFF] font-bold select-none mt-0.5 shrink-0">
-                                    ·
-                                  </span>
-                                  <span className="break-words">{item}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        ))}
-                      </div>
+                      {rel.sections.length > 0 && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {rel.sections.map((sec, sIdx) => (
+                            <div
+                              key={sIdx}
+                              className={`space-y-1.5 sm:space-y-2 ${
+                                rel.sections.length === 1 ? 'md:col-span-2' : ''
+                              }`}
+                            >
+                              {sec.heading && (
+                                <h3 className="text-[13px] font-bold text-[#1C1C1E] tracking-tight">
+                                  {sec.heading}
+                                </h3>
+                              )}
+                              <ul className="space-y-1.5 text-[13.5px] text-[#3A3A3C] leading-relaxed">
+                                {sec.items.map((item, iIdx) => (
+                                  <li key={iIdx} className="flex items-start gap-2">
+                                    <span className="text-[#007AFF] font-bold select-none mt-0.5 shrink-0">
+                                      ·
+                                    </span>
+                                    <span className="break-words">{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       {rel.note && (
                         <div className="pt-2 border-t border-[#E5E5EA]/80 text-[12px] sm:text-[12.5px] text-[#8E8E93] leading-relaxed">
@@ -1265,7 +1576,7 @@ export default function App() {
                     Android 客户端
                   </div>
                   <div className="text-[11px] text-[#8E8E93] mt-0.5">
-                    v3.1.0 · 立即下载
+                    {latestVersion} · 立即下载
                   </div>
                 </div>
               </a>
@@ -1284,7 +1595,7 @@ export default function App() {
                     iOS 客户端
                   </div>
                   <div className="text-[11px] text-[#8E8E93] mt-0.5">
-                    v3.1.0 · 立即下载
+                    {latestVersion} · 立即下载
                   </div>
                 </div>
               </a>
@@ -1339,7 +1650,7 @@ export default function App() {
             </a>
           </section>
 
-          {/* 4. WHAT'S NEW (新功能 v3.1.0 + 版本历史记录入口) */}
+          {/* 4. WHAT'S NEW (新功能 - 动态同步最新 GitHub Release) */}
           <section className="py-5 border-b border-[#E5E5EA] space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-baseline gap-3">
@@ -1347,7 +1658,7 @@ export default function App() {
                   新功能
                 </h2>
                 <span className="text-[13px] text-[#8E8E93] font-mono">
-                  版本 3.1.0
+                  版本 {latestVersionNum}
                 </span>
               </div>
               <button
@@ -1361,38 +1672,19 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-4 text-[14px] text-[#1C1C1E] leading-relaxed">
-              <div className="md:bg-[#F2F2F7]/70 md:p-3.5 md:rounded-2xl">
-                <span className="font-semibold block text-[#1C1C1E] mb-0.5">
-                  雨课堂随堂参考
-                </span>
-                <span className="text-[#3A3A3C] text-[13px]">
-                  支持深度/快速双模式自动参考与流光动效，全体用户获赠体验次数。
-                </span>
-              </div>
-              <div className="md:bg-[#F2F2F7]/70 md:p-3.5 md:rounded-2xl">
-                <span className="font-semibold block text-[#1C1C1E] mb-0.5">
-                  头歌实训参考与自动通关
-                </span>
-                <span className="text-[#3A3A3C] text-[13px]">
-                  自动审题高亮与并发提交评测，支持带报错继续参考及长按一键自动模式。
-                </span>
-              </div>
-              <div className="md:bg-[#F2F2F7]/70 md:p-3.5 md:rounded-2xl">
-                <span className="font-semibold block text-[#1C1C1E] mb-0.5">
-                  课件导出与刷题回顾
-                </span>
-                <span className="text-[#3A3A3C] text-[13px]">
-                  支持课堂课件一键导出保存，随时重温历史参考题目与错题重练。
-                </span>
-              </div>
-              <div className="md:bg-[#F2F2F7]/70 md:p-3.5 md:rounded-2xl">
-                <span className="font-semibold block text-[#1C1C1E] mb-0.5">
-                  头歌验证码登录与体验优化
-                </span>
-                <span className="text-[#3A3A3C] text-[13px]">
-                  支持手机号快捷登录，修复多账号状态同步与高亮闪烁，支持后台悬浮状态岛。
-                </span>
-              </div>
+              {whatsNewCards.map((card, cIdx) => (
+                <div
+                  key={cIdx}
+                  className="md:bg-[#F2F2F7]/70 md:p-3.5 md:rounded-2xl"
+                >
+                  <span className="font-semibold block text-[#1C1C1E] mb-0.5">
+                    {card.title}
+                  </span>
+                  <span className="text-[#3A3A3C] text-[13px] line-clamp-3">
+                    {card.desc}
+                  </span>
+                </div>
+              ))}
             </div>
           </section>
 
@@ -1562,7 +1854,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>v3.1.0 · 下载</span>
+                  <span>{latestVersion} · 下载</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -1575,7 +1867,7 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>v3.1.0 · 下载</span>
+                  <span>{latestVersion} · 下载</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -1587,7 +1879,7 @@ export default function App() {
                   onClick={openReleasesPage}
                   className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>v3.1.0 · 历史记录</span>
+                  <span>{latestVersion} · 历史记录</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -1728,7 +2020,7 @@ export default function App() {
                     Android 客户端
                   </div>
                   <div className="text-xs text-[#8E8E93] truncate">
-                    v3.1.0 · 15.8M
+                    {latestVersion} · {latestApkAsset ? latestApkAsset.size : '15.5 MB'}
                   </div>
                 </div>
                 <a
@@ -1747,7 +2039,7 @@ export default function App() {
                     iOS 客户端
                   </div>
                   <div className="text-xs text-[#8E8E93] truncate">
-                    v3.1.0 · GitHub Releases
+                    {latestVersion} · GitHub Releases
                   </div>
                 </div>
                 <a
