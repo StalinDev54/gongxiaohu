@@ -231,7 +231,7 @@ export const MiniProgramClient: React.FC<MiniProgramClientProps> = ({
                 <span className="w-5 h-5 rounded-md bg-blue-600 flex items-center justify-center">
                   <Check className="w-3.5 h-3.5 text-white stroke-[2.5]" />
                 </span>
-                <span className="text-xs font-medium">已免扫码进入</span>
+                <span className="text-xs font-medium">已快速进班</span>
               </div>
               <div className="flex items-center gap-1 text-xs text-slate-300">
                 <span>计算机网络</span>

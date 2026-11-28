@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   Calendar,
@@ -15,14 +16,14 @@ import {
   QrCode,
   RefreshCw,
   Share,
-  ShieldCheck,
   Sparkles,
+  Star,
   Tag,
   User,
   X
 } from 'lucide-react';
 
-type PageView = 'home' | 'releases' | 'terms' | 'privacy';
+type PageView = 'landing' | 'store' | 'releases' | 'terms' | 'privacy';
 
 const LOGO_URL = 'https://wework.qpic.cn/wwpic3az/121013_b5N-cfkWQ6CtmCI_1792308181/0';
 const LOGO_FALLBACK_URL = '/blog-assets/logo_official.png';
@@ -31,7 +32,7 @@ const GITHUB_URL = `https://github.com/${GITHUB_REPO}`;
 const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
 const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases`;
 const ANDROID_DOWNLOAD_URL = 'https://pan.quark.cn/s/236c3ee4c001#/list/share';
-const IOS_DOWNLOAD_URL = GITHUB_RELEASES_URL;
+const IOS_DOWNLOAD_URL = 'https://testflight.apple.com/join/NFbV8uzn';
 const RELEASES_CACHE_KEY = 'gxh_github_releases_cache_v1';
 
 interface ScreenshotItem {
@@ -500,63 +501,163 @@ const FALLBACK_RELEASE_LOGS: ReleaseLogItem[] = [
 const SCREENSHOTS: ScreenshotItem[] = [
   {
     id: 'home',
-    title: '免扫码秒进班',
+    title: '雨课堂快速进班',
     src: '/blog-assets/02_home_live_class.png'
   },
   {
+    id: 'educoder-drawer',
+    title: '头歌抽屉式代码终端',
+    src: '/blog-assets/educoder_01_code_drawer.png'
+  },
+  {
+    id: 'educoder-home',
+    title: '8,930 门头歌实训',
+    src: '/blog-assets/educoder_02_home_shixun.png'
+  },
+  {
     id: 'slides',
-    title: '百页课件预览',
+    title: '百页课件丝滑预览',
     src: '/blog-assets/05_slides_bgp_preview.png'
   },
   {
-    id: 'quiz-list',
-    title: '习题提前查看',
-    src: '/blog-assets/06_quiz_list_python.png'
-  },
-  {
     id: 'choice',
-    title: '弹窗点选即交',
+    title: '随堂习题轻量弹窗',
     src: '/blog-assets/07_quiz_single_choice.png'
   },
   {
     id: 'makeup',
-    title: '超时补交与防丢',
+    title: '超时补交与草稿防丢',
     src: '/blog-assets/03_quiz_timeout_makeup.png'
-  },
-  {
-    id: 'settings',
-    title: '高级设置',
-    src: '/blog-assets/04_advanced_sign_settings.png'
   }
 ];
 
 const REVIEWS: ReviewItem[] = [
   {
     id: 'r1',
-    title: '早八人的救星，再也不用举手机扫码了',
+    title: '一个工小湖装下所有繁杂，上课太省心了',
     author: '计科24级同学',
     date: '昨天',
     rating: 5,
     content:
-      '以前坐阶梯教室后排每次扫雨课堂动态码都要放大对焦半天，现在打开工小湖直接秒进班，顶栏就能看到上课状态，230页的计网PPT划起来完全不卡。'
+      '打开工小湖就能快速进班，顶栏实时显示上课与教务日程状态，230页的计网PPT划起来完全不卡，查课表、看成绩、刷实训都在一个工具里搞定。'
   },
   {
     id: 'r2',
-    title: '超时补交和草稿防丢太实用了',
+    title: '把头歌搬到手机上，随时动手写代码',
     author: '软工在读生',
-    date: '3天前',
+    date: '2天前',
     rating: 5,
     content:
-      '官方网页端倒计时一到直接弹遮罩锁死输入框，好几次主观题刚算完没来得及交。工小湖不仅实时存草稿，还能上传9张解题草稿图、支持超时补交，安全感拉满。'
+      '上推拉出代码抽屉、下拉对照实验指导书，虚拟键盘上面还有Tab和括号符号栏，写完直接点右下角提交云端沙箱评测，在自习室不用背电脑也能随时动手实训！'
   },
   {
     id: 'r3',
-    title: '随堂习题提前预习，弹窗不挡课件',
+    title: '超时补交和草稿防丢太实用了',
     author: '湖工早八人',
     date: '本周',
     rating: 5,
     content:
-      '把课件和习题拆成两个独立栏位真的太清爽了，老师发题的时候底部弹出小卡片点一下就交卷，一点都不耽误看正在讲的PPT。'
+      '随堂作答实时存草稿防丢，还能上传9张解题草稿图、支持超时补交，老师发题时底部弹出轻量卡片一点就交，完全不挡正在看的课件。'
+  }
+];
+
+interface GalleryShotItem {
+  id: string;
+  title: string;
+  sub: string;
+  src: string;
+}
+
+const EDUCODER_GALLERY: GalleryShotItem[] = [
+  {
+    id: 'ec-1',
+    title: '抽屉式代码终端',
+    sub: '上推写代码、下拉读指导书，一键提交云端评测',
+    src: '/blog-assets/educoder_01_code_drawer.png'
+  },
+  {
+    id: 'ec-2',
+    title: '8,930 门动手实训',
+    sub: '底部常驻未完成班级作业条，进度官方云端同步',
+    src: '/blog-assets/educoder_02_home_shixun.png'
+  },
+  {
+    id: 'ec-3',
+    title: '北大《软件工程》开放课',
+    sub: '在线浏览名校 OBE 教学大纲，手机端直接闯关',
+    src: '/blog-assets/educoder_03_pku_course.png'
+  },
+  {
+    id: 'ec-4',
+    title: '11 章 AI + X 跨学科实训',
+    sub: '支持自动审题思路参考与长按作业一键自动通关',
+    src: '/blog-assets/educoder_04_ai_chapters.png'
+  },
+  {
+    id: 'ec-5',
+    title: 'DeepSeek R1 容器沙箱实战',
+    sub: '云端 Linux 隔离环境，编写 Shell 脚本检测大模型服务',
+    src: '/blog-assets/educoder_05_deepseek_shell.png'
+  }
+];
+
+const YUKETANG_GALLERY: GalleryShotItem[] = [
+  {
+    id: 'ykt-2',
+    title: '快速进班 · 直达课堂',
+    sub: '检测到开课自动提示，点亮屏幕一键快速进入课堂',
+    src: '/blog-assets/02_home_live_class.png'
+  },
+  {
+    id: 'ykt-3',
+    title: '百页课件丝滑预览与导出',
+    sub: '230 页计网 BGP 讲义秒开，支持一键导出保存',
+    src: '/blog-assets/05_slides_bgp_preview.png'
+  },
+  {
+    id: 'ykt-4',
+    title: '课件与习题独立分栏',
+    sub: '支持深度/快速双模式随堂参考，提前查看整节习题',
+    src: '/blog-assets/06_quiz_list_python.png'
+  },
+  {
+    id: 'ykt-5',
+    title: '轻量弹窗点选即交',
+    sub: '发题不再全屏遮挡 PPT，随时切回查看公式推导',
+    src: '/blog-assets/07_quiz_single_choice.png'
+  },
+  {
+    id: 'ykt-6',
+    title: '超时补交与草稿防丢',
+    sub: '本地实时存草稿并支持 9 张解题附图与超时补答',
+    src: '/blog-assets/03_quiz_timeout_makeup.png'
+  },
+  {
+    id: 'ykt-7',
+    title: '课堂与教务自动化设置',
+    sub: '支持手机号快捷登录、自动签到与节点测速诊断',
+    src: '/blog-assets/04_advanced_sign_settings.png'
+  }
+];
+
+const ECOSYSTEM_PLATFORMS = [
+  {
+    id: 'yuketang',
+    name: '雨课堂 Yuketang',
+    org: '清华大学 · 学堂在线智慧教学平台',
+    desc: '快速进班、百页课件丝滑预览与导出、随堂测验独立分栏与超时补答协同。',
+    url: 'https://www.yuketang.cn',
+    domain: 'yuketang.cn',
+    icon: '/blog-assets/icon_yuketang.ico'
+  },
+  {
+    id: 'educoder',
+    name: '头歌 EduCoder',
+    org: '国防科技大学 · 实践教学与开源创新平台',
+    desc: '8,930+ 动手实训项目、顶尖名校开放课、抽屉式移动代码终端与云端容器评测。',
+    url: 'https://www.educoder.net',
+    domain: 'educoder.net',
+    icon: '/blog-assets/icon_educoder.png'
   }
 ];
 
@@ -567,17 +668,38 @@ function getInitialView(): PageView {
     if (queryTab === 'terms') return 'terms';
     if (queryTab === 'privacy') return 'privacy';
     if (queryTab === 'releases' || queryTab === 'changelog') return 'releases';
+    if (queryTab === 'store' || queryTab === 'download') return 'store';
   } catch {
     // ignore
   }
-  return 'home';
+  return 'landing';
 }
 
 function AppContent() {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const educoderScrollRef = useRef<HTMLDivElement>(null);
+  const yuketangScrollRef = useRef<HTMLDivElement>(null);
+  const previousMainViewRef = useRef<'landing' | 'store'>('landing');
 
   const [pageView, setPageView] = useState<PageView>(getInitialView);
   const [showStickyBar, setShowStickyBar] = useState(false);
+
+  // Unified swipeable lightbox state (works for Hero, EduCoder gallery, Yuketang gallery, and Store preview)
+  const [lightboxState, setLightboxState] = useState<{
+    items: Array<{ title: string; sub?: string; src: string }>;
+    index: number;
+  } | null>(null);
+
+  // Interactive iOS Fluid Gaussian Blur Color Splash state (pointer parallax + tap burst)
+  const [splashPos, setSplashPos] = useState<{ x: number; y: number }>({ x: 50, y: 38 });
+  const [splashBurst, setSplashBurst] = useState(0);
+  const handleHeroPointerMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(10, Math.min(90, ((e.clientY - rect.top) / rect.height) * 100));
+    setSplashPos({ x, y });
+  }, []);
 
   // Real-time GitHub Releases state (never serve stale localStorage)
   const [releaseLogs, setReleaseLogs] = useState<ReleaseLogItem[]>(FALLBACK_RELEASE_LOGS);
@@ -672,7 +794,8 @@ function AppContent() {
     String(a?.name || '').toLowerCase().endsWith('.apk')
   );
 
-  // Horizontal drag-to-scroll state
+  // Generic horizontal drag-to-scroll state for any carousel container
+  const activeDragElRef = useRef<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [startX, setStartX] = useState(0);
   const [scrollLeftStart, setScrollLeftStart] = useState(0);
@@ -680,16 +803,22 @@ function AppContent() {
 
   // Modals
   const [getSheetOpen, setGetSheetOpen] = useState(false);
-  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
 
-  // Clean up any leftover #privacy / #terms / #releases URL hash on mount so refresh always shows Home page
+  // Clean up any leftover #privacy / #terms / #releases URL hash on mount so refresh always shows Landing page
   useEffect(() => {
     try {
       const hash = window.location.hash.replace('#', '').toLowerCase();
-      if (hash === 'privacy' || hash === 'terms' || hash === 'releases' || hash === 'changelog') {
+      if (
+        hash === 'privacy' ||
+        hash === 'terms' ||
+        hash === 'releases' ||
+        hash === 'changelog' ||
+        hash === 'store'
+      ) {
         window.history.replaceState(
-          { pageView: 'home' },
+          { pageView: 'landing' },
           '',
           window.location.pathname + window.location.search
         );
@@ -701,7 +830,8 @@ function AppContent() {
     const onPopState = (e: PopStateEvent) => {
       const stateView = e.state?.pageView as PageView | undefined;
       if (
-        stateView === 'home' ||
+        stateView === 'landing' ||
+        stateView === 'store' ||
         stateView === 'releases' ||
         stateView === 'terms' ||
         stateView === 'privacy'
@@ -718,7 +848,40 @@ function AppContent() {
     };
   }, []);
 
+  const openStorePage = () => {
+    previousMainViewRef.current = 'store';
+    setPageView('store');
+    try {
+      window.history.pushState(
+        { pageView: 'store' },
+        '',
+        window.location.pathname + window.location.search
+      );
+    } catch {
+      // ignore
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openLandingPage = () => {
+    previousMainViewRef.current = 'landing';
+    setPageView('landing');
+    try {
+      window.history.pushState(
+        { pageView: 'landing' },
+        '',
+        window.location.pathname + window.location.search
+      );
+    } catch {
+      // ignore
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const openReleasesPage = () => {
+    if (pageView === 'landing' || pageView === 'store') {
+      previousMainViewRef.current = pageView;
+    }
     setPageView('releases');
     try {
       window.history.pushState(
@@ -734,6 +897,9 @@ function AppContent() {
   };
 
   const openPolicyPage = (tab: 'terms' | 'privacy') => {
+    if (pageView === 'landing' || pageView === 'store') {
+      previousMainViewRef.current = pageView;
+    }
     setPageView(tab);
     try {
       window.history.pushState(
@@ -748,10 +914,11 @@ function AppContent() {
   };
 
   const closeSubPage = () => {
-    setPageView('home');
+    const target = previousMainViewRef.current || 'landing';
+    setPageView(target);
     try {
       window.history.pushState(
-        { pageView: 'home' },
+        { pageView: target },
         '',
         window.location.pathname
       );
@@ -773,37 +940,37 @@ function AppContent() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setGetSheetOpen(false);
-        setLightboxIdx(null);
-      } else if (lightboxIdx !== null) {
+        setLightboxState(null);
+      } else if (lightboxState !== null) {
+        const len = lightboxState.items.length;
         if (e.key === 'ArrowLeft') {
-          setLightboxIdx((prev) =>
-            prev !== null ? (prev - 1 + SCREENSHOTS.length) % SCREENSHOTS.length : null
+          setLightboxState((prev) =>
+            prev ? { ...prev, index: (prev.index - 1 + len) % len } : null
           );
         } else if (e.key === 'ArrowRight') {
-          setLightboxIdx((prev) =>
-            prev !== null ? (prev + 1) % SCREENSHOTS.length : null
+          setLightboxState((prev) =>
+            prev ? { ...prev, index: (prev.index + 1) % len } : null
           );
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxIdx]);
+  }, [lightboxState]);
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleCarouselMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    const el = scrollRef.current;
-    if (!el) return;
+    const el = e.currentTarget;
+    activeDragElRef.current = el;
     setIsDragging(true);
     setDragDistance(0);
     setStartX(e.pageX - el.offsetLeft);
     setScrollLeftStart(el.scrollLeft);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
-    const el = scrollRef.current;
-    if (!el) return;
+  const handleCarouselMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDragging || activeDragElRef.current !== e.currentTarget) return;
+    const el = e.currentTarget;
     e.preventDefault();
     const x = e.pageX - el.offsetLeft;
     const walk = (x - startX) * 1.25;
@@ -811,16 +978,20 @@ function AppContent() {
     el.scrollLeft = scrollLeftStart - walk;
   };
 
-  const handleMouseUpOrLeave = () => {
+  const handleCarouselMouseUpOrLeave = () => {
     if (isDragging) {
       setIsDragging(false);
+      activeDragElRef.current = null;
     }
   };
 
-  const scrollByStep = (dir: 'left' | 'right') => {
-    const el = scrollRef.current;
+  const scrollContainerByStep = (
+    ref: React.RefObject<HTMLDivElement | null>,
+    dir: 'left' | 'right'
+  ) => {
+    const el = ref.current;
     if (!el) return;
-    const step = Math.max(220, Math.round(el.clientWidth * 0.5));
+    const step = Math.max(230, Math.round(el.clientWidth * 0.55));
     el.scrollBy({ left: dir === 'left' ? -step : step, behavior: 'smooth' });
   };
 
@@ -831,7 +1002,11 @@ function AppContent() {
   };
 
   const handleTopBack = () => {
-    if (pageView !== 'home') {
+    if (pageView === 'store') {
+      openLandingPage();
+      return;
+    }
+    if (pageView !== 'landing') {
       closeSubPage();
       return;
     }
@@ -842,13 +1017,22 @@ function AppContent() {
     }
   };
 
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const activeLightbox =
-    lightboxIdx !== null ? SCREENSHOTS[lightboxIdx] : null;
+    lightboxState && lightboxState.items[lightboxState.index]
+      ? lightboxState.items[lightboxState.index]
+      : null;
 
   return (
-    <div className="min-h-screen w-full bg-white text-[#1C1C1E] antialiased selection:bg-[#007AFF] selection:text-white pb-14">
-      {/* ==================== STICKY COMPACT HEADER ON SCROLL (HOME PAGE ONLY) ==================== */}
-      {pageView === 'home' && (
+    <div className="min-h-screen w-full bg-white text-[#1C1C1E] antialiased selection:bg-[#007AFF] selection:text-white">
+      {/* ==================== STICKY COMPACT HEADER ON SCROLL (STORE PAGE ONLY) ==================== */}
+      {pageView === 'store' && (
         <div
           className={`fixed top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E5E5EA] transition-all duration-200 ${
             showStickyBar
@@ -895,8 +1079,8 @@ function AppContent() {
         </div>
       )}
 
-      {/* ==================== 1. TOP APP STORE ARTWORK BANNER (HOME PAGE ONLY) ==================== */}
-      {pageView === 'home' && (
+      {/* ==================== 1. TOP APP STORE ARTWORK BANNER (STORE PAGE ONLY) ==================== */}
+      {pageView === 'store' && (
         <div className="relative w-full h-[156px] sm:h-[184px] md:h-[204px] bg-gradient-to-b from-[#DCE0E6] via-[#E8EBF0] to-[#F5F6F8] overflow-hidden select-none">
           <BookOpen className="w-6 h-6 text-[#8E939E]/20 absolute top-6 left-[12%] -rotate-12" />
           <GraduationCap className="w-7 h-7 text-[#8E939E]/20 absolute top-8 right-[14%] rotate-12" />
@@ -1634,9 +1818,805 @@ function AppContent() {
             </div>
           </main>
         </div>
+      ) : pageView === 'landing' ? (
+        /* ==================== PAGE VIEW 0: ULTRA-MINIMALIST APPLE / iOS OFFICIAL WEBSITE LANDING PAGE ==================== */
+        <div className="min-h-screen w-full bg-white text-[#1D1D1F]">
+          {/* Apple Global Nav Style Top Bar (Strict 3-Zone Contract) */}
+          <header className="sticky top-0 z-40 h-12 bg-white/85 backdrop-blur-xl border-b border-black/[0.06]">
+            <div className="max-w-[1040px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-3 sm:gap-8">
+              <a
+                href="#top"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="flex items-center gap-2 whitespace-nowrap shrink-0"
+              >
+                <img
+                  src={LOGO_URL}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                      e.currentTarget.src = LOGO_FALLBACK_URL;
+                    }
+                  }}
+                  alt="工小湖"
+                  referrerPolicy="no-referrer"
+                  className="w-6 h-6 rounded-md border border-black/[0.08] object-contain p-0.5 bg-white shrink-0"
+                />
+                <span className="text-[16px] font-bold tracking-tight text-[#1D1D1F]">
+                  工小湖
+                </span>
+              </a>
+
+              <nav className="hidden md:flex items-center gap-7 text-[12.5px] font-medium text-[#1D1D1F]/75">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('section-academic')}
+                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  校园教务与全场景
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('section-educoder')}
+                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  头歌实训
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('section-yuketang')}
+                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  雨课堂
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('section-acknowledgement')}
+                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  生态致谢
+                </button>
+                <button
+                  type="button"
+                  onClick={openReleasesPage}
+                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  更新记录
+                </button>
+              </nav>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={GITHUB_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] text-[#1D1D1F] text-[12px] font-semibold border border-black/[0.06] transition-colors whitespace-nowrap shrink-0"
+                  title="在 GitHub 上点亮星标"
+                >
+                  <Star className="w-3.5 h-3.5 text-[#FF9500] fill-[#FF9500]" />
+                  <span>星标</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={openStorePage}
+                  className="px-3.5 py-1 rounded-full bg-[#0071E3] hover:bg-[#0077ED] active:scale-95 text-white text-[12px] font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  获取
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* 1. APPLE iOS FLUID GAUSSIAN BLUR COLOR SPLASH HERO */}
+          <section
+            onMouseMove={handleHeroPointerMove}
+            onClick={() => setSplashBurst((c) => c + 1)}
+            className="relative w-full overflow-hidden bg-[#FBFBFD] pt-12 pb-12 sm:pt-20 sm:pb-20 border-b border-black/[0.05]"
+          >
+            {/* ==================== DYNAMIC GAUSSIAN BLUR COLOR SPLASH CANVAS (高斯模糊流体泼溅动画层) ==================== */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden select-none"
+            >
+              {/* Primary iOS Sapphire Blue Splash */}
+              <motion.div
+                animate={{
+                  x: ['-12%', '16%', '-6%', '-12%'],
+                  y: ['-8%', '14%', '-12%', '-8%'],
+                  scale: [1, 1.24, 0.92, 1],
+                  rotate: [0, 45, -30, 0]
+                }}
+                transition={{
+                  duration: 14,
+                  repeat: Infinity,
+                  ease: 'easeInOut'
+                }}
+                className="absolute -top-20 left-[12%] sm:left-[18%] w-[260px] h-[260px] sm:w-[440px] sm:h-[440px] rounded-full bg-gradient-to-tr from-[#007AFF]/45 via-[#32ADE6]/40 to-[#5AC8FA]/30 blur-[72px] sm:blur-[110px] mix-blend-multiply"
+              />
+
+              {/* Secondary iOS Indigo / Violet Splash */}
+              <motion.div
+                animate={{
+                  x: ['14%', '-18%', '8%', '14%'],
+                  y: ['6%', '-14%', '12%', '6%'],
+                  scale: [1.1, 0.88, 1.22, 1.1],
+                  rotate: [0, -60, 35, 0]
+                }}
+                transition={{
+                  duration: 16,
+                  repeat: Infinity,
+                  ease: 'easeInOut'
+                }}
+                className="absolute -top-10 right-[10%] sm:right-[16%] w-[250px] h-[250px] sm:w-[420px] sm:h-[420px] rounded-full bg-gradient-to-bl from-[#5856D6]/40 via-[#AF52DE]/30 to-[#007AFF]/35 blur-[76px] sm:blur-[115px] mix-blend-multiply"
+              />
+
+              {/* Tertiary iOS Warm Coral / Cyan Splash */}
+              <motion.div
+                animate={{
+                  x: ['-8%', '12%', '-14%', '-8%'],
+                  y: ['12%', '-10%', '6%', '12%'],
+                  scale: [0.95, 1.28, 1.04, 0.95]
+                }}
+                transition={{
+                  duration: 13,
+                  repeat: Infinity,
+                  ease: 'easeInOut'
+                }}
+                className="absolute bottom-[-40px] left-1/2 -translate-x-1/2 w-[280px] h-[220px] sm:w-[520px] sm:h-[340px] rounded-full bg-gradient-to-r from-[#32ADE6]/35 via-[#FF9500]/25 to-[#FF2D55]/25 blur-[80px] sm:blur-[120px] mix-blend-multiply"
+              />
+
+              {/* Interactive Pointer-Tracking Gaussian Splash Orb */}
+              <motion.div
+                animate={{
+                  left: `${splashPos.x}%`,
+                  top: `${splashPos.y}%`,
+                  scale: splashBurst % 2 === 0 ? 1 : 1.32
+                }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 90,
+                  damping: 22
+                }}
+                className="hidden sm:block absolute -translate-x-1/2 -translate-y-1/2 w-[360px] h-[360px] rounded-full bg-gradient-to-br from-[#007AFF]/35 via-[#32ADE6]/30 to-[#5856D6]/30 blur-[95px]"
+              />
+
+              {/* Ultra-Fine iOS Frosted Glass Diffuser Plane */}
+              <div className="absolute inset-0 bg-white/35 backdrop-blur-[2px]" />
+            </div>
+
+            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6 text-center">
+              <div className="max-w-2xl mx-auto flex flex-col items-center">
+                {/* Floating iOS Frosted Squircle App Icon with Liquid Splash Halo */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.72, y: 18 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  whileHover={{ scale: 1.07, y: -4 }}
+                  whileTap={{ scale: 0.94 }}
+                  transition={{ type: 'spring', stiffness: 340, damping: 22 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openStorePage();
+                  }}
+                  className="relative cursor-pointer group"
+                >
+                  {/* Animated Gaussian Splash Halo directly behind Icon */}
+                  <motion.div
+                    animate={{
+                      scale: [1, 1.18, 1],
+                      rotate: [0, 180, 360]
+                    }}
+                    transition={{
+                      duration: 10,
+                      repeat: Infinity,
+                      ease: 'linear'
+                    }}
+                    className="absolute -inset-3 rounded-[28px] bg-gradient-to-tr from-[#007AFF]/50 via-[#32ADE6]/45 to-[#5856D6]/45 blur-xl opacity-80 group-hover:opacity-100 transition-opacity"
+                  />
+                  <div className="relative w-18 h-18 sm:w-22 sm:h-22 rounded-[22px] sm:rounded-[26px] bg-white/85 backdrop-blur-2xl border border-white/90 shadow-[0_20px_50px_-10px_rgba(0,113,227,0.32)] p-2 flex items-center justify-center">
+                    <img
+                      src={LOGO_URL}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                          e.currentTarget.src = LOGO_FALLBACK_URL;
+                        }
+                      }}
+                      alt="工小湖"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain rounded-[16px] sm:rounded-[18px]"
+                    />
+                  </div>
+                </motion.div>
+
+                {/* Pure iOS Editorial Headline */}
+                <motion.h1
+                  initial={{ opacity: 0, y: 18, filter: 'blur(8px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
+                  className="mt-6 text-[30px] sm:text-[48px] md:text-[56px] font-bold tracking-tight text-[#1D1D1F] leading-[1.1]"
+                >
+                  一个工小湖，装下所有繁杂。
+                </motion.h1>
+
+                <motion.p
+                  initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.12 }}
+                  className="mt-3.5 text-[14.5px] sm:text-[17px] text-[#515154] leading-relaxed max-w-xl mx-auto font-normal"
+                >
+                  贯通高校校园教务、雨课堂与头歌（EduCoder）。课表绩点、考程日历、快速进班与 8,930 门名校实训一屏统揽，促进教育公平。
+                </motion.p>
+
+                {/* Frosted Glass Action Bar */}
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.18 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
+                >
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.03, y: -1 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                    onClick={openStorePage}
+                    className="px-7 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[14.5px] sm:text-[15.5px] font-semibold shadow-[0_14px_30px_-8px_rgba(0,113,227,0.55)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    获取
+                  </motion.button>
+                  <motion.a
+                    href={GITHUB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    whileHover={{ scale: 1.03, y: -1 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                    className="px-5 py-2.5 rounded-full bg-white/70 hover:bg-white/90 backdrop-blur-xl text-[#1D1D1F] text-[14px] sm:text-[15px] font-semibold border border-white/90 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.08)] inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0"
+                  >
+                    <Star className="w-4 h-4 text-[#FF9500] fill-[#FF9500]" />
+                    <span>星标</span>
+                  </motion.a>
+                  <button
+                    type="button"
+                    onClick={openReleasesPage}
+                    className="text-[#0066CC] hover:underline text-[13.5px] sm:text-[14.5px] font-medium inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer px-1.5"
+                  >
+                    <span>{latestVersion} 更新日志</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </motion.div>
+              </div>
+
+              {/* Translucent iOS Frosted Glass Panorama Dock (Zero Boxy AI Card Clutter) */}
+              <motion.div
+                id="section-academic"
+                initial={{ opacity: 0, y: 20, filter: 'blur(6px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1], delay: 0.24 }}
+                onClick={(e) => e.stopPropagation()}
+                className="mt-10 sm:mt-14 max-w-[880px] mx-auto rounded-[24px] sm:rounded-[28px] bg-white/60 backdrop-blur-2xl border border-white/85 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.07)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] overflow-hidden text-left"
+              >
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('section-yuketang')}
+                  className="px-5 py-4 sm:py-5 hover:bg-white/50 transition-colors text-left cursor-pointer group"
+                >
+                  <div className="text-[15px] sm:text-[16px] font-bold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors">
+                    全校智慧教务
+                  </div>
+                  <p className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
+                    课表离线排版、成绩 GPA 核算、考程日历同步与专注自习。
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('section-yuketang')}
+                  className="px-5 py-4 sm:py-5 hover:bg-white/50 transition-colors text-left cursor-pointer group"
+                >
+                  <div className="text-[15px] sm:text-[16px] font-bold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors">
+                    雨课堂快速进班
+                  </div>
+                  <p className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
+                    开课自动感知快速进班，230 页讲义秒开导出与超时补交。
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('section-educoder')}
+                  className="px-5 py-4 sm:py-5 hover:bg-white/50 transition-colors text-left cursor-pointer group"
+                >
+                  <div className="text-[15px] sm:text-[16px] font-bold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors">
+                    头歌实训 · 教育公平
+                  </div>
+                  <p className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
+                    抽屉代码终端随时刷 8,930 门北大、清华、国防科大开源实训。
+                  </p>
+                </button>
+              </motion.div>
+            </div>
+          </section>
+
+          {/* 2. 头歌（EduCoder）移动端实训 — Gaussian Ambient Splash + Swipeable Gallery */}
+          <section
+            id="section-educoder"
+            className="relative w-full overflow-hidden bg-white py-10 sm:py-16 border-b border-black/[0.05]"
+          >
+            {/* Ambient Gaussian Color Splash behind EduCoder Gallery */}
+            <motion.div
+              aria-hidden="true"
+              animate={{
+                x: ['-10%', '12%', '-10%'],
+                scale: [1, 1.18, 1]
+              }}
+              transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
+              className="pointer-events-none absolute top-12 right-[8%] w-[260px] h-[260px] sm:w-[380px] sm:h-[380px] rounded-full bg-gradient-to-tr from-[#007AFF]/15 via-[#32ADE6]/15 to-[#5856D6]/15 blur-[90px]"
+            />
+
+            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-40px' }}
+                transition={{ type: 'spring', stiffness: 280, damping: 26 }}
+                className="flex items-end justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <h2 className="text-[21px] sm:text-[28px] font-bold tracking-tight text-[#1D1D1F]">
+                    头歌（EduCoder）移动端实训
+                  </h2>
+                  <p className="mt-1 text-[13px] sm:text-[14.5px] text-[#86868B] truncate">
+                    抽屉式代码终端 · 8,930 门名校实训 · 促进教育公平
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => scrollContainerByStep(educoderScrollRef, 'left')}
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F2F2F7]/90 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] transition-colors cursor-pointer"
+                    aria-label="向左滑动"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => scrollContainerByStep(educoderScrollRef, 'right')}
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F2F2F7]/90 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] transition-colors cursor-pointer"
+                    aria-label="向右滑动"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </motion.button>
+                </div>
+              </motion.div>
+
+              <div
+                ref={educoderScrollRef}
+                onMouseDown={handleCarouselMouseDown}
+                onMouseMove={handleCarouselMouseMove}
+                onMouseUp={handleCarouselMouseUpOrLeave}
+                onMouseLeave={handleCarouselMouseUpOrLeave}
+                style={{ WebkitOverflowScrolling: 'touch' }}
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-5 overflow-x-auto pt-2 pb-3 no-scrollbar select-none ${
+                  isDragging
+                    ? 'cursor-grabbing'
+                    : 'cursor-grab snap-x snap-mandatory'
+                }`}
+              >
+                {EDUCODER_GALLERY.map((shot, idx) => (
+                  <motion.div
+                    key={shot.id}
+                    initial={{ opacity: 0, y: 24, scale: 0.95 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, margin: '-20px' }}
+                    whileHover={{ y: -7, scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 320,
+                      damping: 24,
+                      delay: idx * 0.05
+                    }}
+                    onClick={() => {
+                      if (dragDistance < 8) {
+                        setLightboxState({
+                          items: EDUCODER_GALLERY,
+                          index: idx
+                        });
+                      }
+                    }}
+                    className="snap-start shrink-0 w-[184px] sm:w-[220px] flex flex-col cursor-pointer group"
+                  >
+                    <div className="relative rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
+                      <img
+                        src={shot.src}
+                        alt={shot.title}
+                        draggable={false}
+                        referrerPolicy="no-referrer"
+                        className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none"
+                      />
+                    </div>
+                    <div className="mt-2.5 px-0.5">
+                      <div className="text-[13px] sm:text-[14px] font-semibold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors truncate">
+                        {shot.title}
+                      </div>
+                      <div className="text-[11.5px] sm:text-[12.5px] text-[#86868B] line-clamp-1 mt-0.5">
+                        {shot.sub}
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 3. 雨课堂与智慧教务 — Gaussian Ambient Splash + Swipeable Gallery */}
+          <section
+            id="section-yuketang"
+            className="relative w-full overflow-hidden bg-[#F5F5F7] py-10 sm:py-16 border-b border-black/[0.05]"
+          >
+            {/* Ambient Gaussian Color Splash behind Yuketang Gallery */}
+            <motion.div
+              aria-hidden="true"
+              animate={{
+                x: ['10%', '-12%', '10%'],
+                scale: [1.05, 1.22, 1.05]
+              }}
+              transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
+              className="pointer-events-none absolute top-16 left-[10%] w-[260px] h-[260px] sm:w-[380px] sm:h-[380px] rounded-full bg-gradient-to-tr from-[#5856D6]/15 via-[#007AFF]/15 to-[#32ADE6]/15 blur-[95px]"
+            />
+
+            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-40px' }}
+                transition={{ type: 'spring', stiffness: 280, damping: 26 }}
+                className="flex items-end justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <h2 className="text-[21px] sm:text-[28px] font-bold tracking-tight text-[#1D1D1F]">
+                    雨课堂与学校校园教务
+                  </h2>
+                  <p className="mt-1 text-[13px] sm:text-[14.5px] text-[#86868B] truncate">
+                    快速进班 · 百页课件秒开 · 教务课表成绩与超时补交
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => scrollContainerByStep(yuketangScrollRef, 'left')}
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/85 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] border border-black/[0.05] transition-colors cursor-pointer"
+                    aria-label="向左滑动"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => scrollContainerByStep(yuketangScrollRef, 'right')}
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/85 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] border border-black/[0.05] transition-colors cursor-pointer"
+                    aria-label="向右滑动"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </motion.button>
+                </div>
+              </motion.div>
+
+              <div
+                ref={yuketangScrollRef}
+                onMouseDown={handleCarouselMouseDown}
+                onMouseMove={handleCarouselMouseMove}
+                onMouseUp={handleCarouselMouseUpOrLeave}
+                onMouseLeave={handleCarouselMouseUpOrLeave}
+                style={{ WebkitOverflowScrolling: 'touch' }}
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-5 overflow-x-auto pt-2 pb-3 no-scrollbar select-none ${
+                  isDragging
+                    ? 'cursor-grabbing'
+                    : 'cursor-grab snap-x snap-mandatory'
+                }`}
+              >
+                {YUKETANG_GALLERY.map((shot, idx) => (
+                  <motion.div
+                    key={shot.id}
+                    initial={{ opacity: 0, y: 24, scale: 0.95 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, margin: '-20px' }}
+                    whileHover={{ y: -7, scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 320,
+                      damping: 24,
+                      delay: idx * 0.05
+                    }}
+                    onClick={() => {
+                      if (dragDistance < 8) {
+                        setLightboxState({
+                          items: YUKETANG_GALLERY,
+                          index: idx
+                        });
+                      }
+                    }}
+                    className="snap-start shrink-0 w-[184px] sm:w-[220px] flex flex-col cursor-pointer group"
+                  >
+                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-white border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
+                      <img
+                        src={shot.src}
+                        alt={shot.title}
+                        draggable={false}
+                        referrerPolicy="no-referrer"
+                        className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none"
+                      />
+                    </div>
+                    <div className="mt-2.5 px-0.5">
+                      <div className="text-[13px] sm:text-[14px] font-semibold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors truncate">
+                        {shot.title}
+                      </div>
+                      <div className="text-[11.5px] sm:text-[12.5px] text-[#86868B] line-clamp-1 mt-0.5">
+                        {shot.sub}
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. 生态致谢与支持平台 (Frosted Glass over Ambient Gaussian Splash) */}
+          <section
+            id="section-acknowledgement"
+            className="relative w-full overflow-hidden bg-white py-10 sm:py-16 border-b border-black/[0.05]"
+          >
+            {/* Ambient Gaussian Splash behind Acknowledgement Cards */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-[480px] h-[220px] max-w-full rounded-full bg-gradient-to-r from-[#007AFF]/12 via-[#32ADE6]/12 to-[#FF9500]/10 blur-[90px]"
+            />
+
+            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-40px' }}
+                transition={{ type: 'spring', stiffness: 280, damping: 26 }}
+                className="flex flex-col sm:flex-row sm:items-end justify-between gap-2"
+              >
+                <div>
+                  <h2 className="text-[20px] sm:text-[26px] font-bold tracking-tight text-[#1D1D1F]">
+                    生态致谢与支持平台
+                  </h2>
+                  <p className="mt-1 text-[13px] sm:text-[14.5px] text-[#86868B]">
+                    致敬高校智慧教学与开源实训平台团队，携手构建无门槛的校园数字化学习体验
+                  </p>
+                </div>
+                <a
+                  href={GITHUB_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0066CC] hover:underline shrink-0"
+                >
+                  <Star className="w-3.5 h-3.5 text-[#FF9500] fill-[#FF9500]" />
+                  <span>在 GitHub 点亮星标支持</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </a>
+              </motion.div>
+
+              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+                {ECOSYSTEM_PLATFORMS.map((platform, idx) => (
+                  <motion.a
+                    key={platform.id}
+                    href={platform.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, margin: '-30px' }}
+                    whileHover={{ y: -5, scale: 1.01 }}
+                    whileTap={{ scale: 0.985 }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 320,
+                      damping: 24,
+                      delay: idx * 0.08
+                    }}
+                    className="group rounded-[22px] bg-[#F5F5F7]/80 hover:bg-[#EFEFF4]/95 backdrop-blur-xl p-4 sm:p-5 border border-black/[0.05] hover:shadow-[0_16px_32px_-12px_rgba(0,0,0,0.09)] transition-all flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-white border border-black/[0.08] shadow-2xs flex items-center justify-center shrink-0 p-1.5 overflow-hidden group-hover:scale-105 transition-transform">
+                            {platform.icon ? (
+                              <img
+                                src={platform.icon}
+                                alt={platform.name}
+                                className="w-full h-full object-contain"
+                              />
+                            ) : (
+                              <img
+                                src={LOGO_URL}
+                                alt={platform.name}
+                                className="w-full h-full object-contain"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[15px] font-bold text-[#1D1D1F] truncate flex items-center gap-1">
+                              <span>{platform.name}</span>
+                            </div>
+                            <div className="text-[11.5px] text-[#86868B] truncate">
+                              {platform.org}
+                            </div>
+                          </div>
+                        </div>
+                        <ExternalLink className="w-4 h-4 text-[#86868B] group-hover:text-[#0071E3] transition-colors shrink-0" />
+                      </div>
+
+                      <p className="mt-3 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
+                        {platform.desc}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-black/[0.05] flex items-center justify-between text-[12px] font-medium text-[#0066CC]">
+                      <span>访问官方网站 · {platform.domain}</span>
+                      <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                  </motion.a>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. MINIMALIST iOS BOTTOM CONVERSION & FOOTER */}
+          <section className="w-full bg-white py-10 sm:py-14">
+            <div className="max-w-[1040px] mx-auto px-4 sm:px-6">
+              <motion.div
+                initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, margin: '-30px' }}
+                transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                className="relative overflow-hidden rounded-[24px] bg-[#F5F5F7] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-black/[0.04]"
+              >
+                {/* Subtle Gaussian Splash inside conversion dock */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-12 -top-12 w-56 h-56 rounded-full bg-gradient-to-br from-[#007AFF]/18 via-[#32ADE6]/15 to-transparent blur-3xl"
+                />
+
+                <div className="relative flex items-center gap-3.5 min-w-0">
+                  <img
+                    src={LOGO_URL}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                        e.currentTarget.src = LOGO_FALLBACK_URL;
+                      }
+                    }}
+                    alt="工小湖"
+                    referrerPolicy="no-referrer"
+                    className="w-12 h-12 rounded-2xl border border-black/[0.08] p-1 bg-white shrink-0 object-contain"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="text-[16px] sm:text-[18px] font-bold text-[#1D1D1F] truncate">
+                      获取工小湖 {latestVersion} · 装下所有繁杂
+                    </h3>
+                    <p className="text-[12.5px] sm:text-[13.5px] text-[#86868B] truncate mt-0.5">
+                      微信小程序 · iOS TestFlight（限时 10,000 名） · Android
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative flex items-center gap-2.5 shrink-0">
+                  <motion.a
+                    href={GITHUB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.96 }}
+                    className="px-4 py-2 rounded-full bg-white hover:bg-[#E8E8ED] text-[#1D1D1F] text-[13.5px] font-semibold border border-black/[0.08] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <Star className="w-3.5 h-3.5 text-[#FF9500] fill-[#FF9500]" />
+                    <span>星标</span>
+                  </motion.a>
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={openStorePage}
+                    className="flex-1 sm:flex-initial px-6 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[14px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    获取
+                  </motion.button>
+                </div>
+              </motion.div>
+
+              <footer className="mt-8 pt-5 border-t border-[#E5E5EA] flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-[#86868B]">
+                <span>© 2026 Cталин · 湘ICP备2025137878号</span>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={openStorePage}
+                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                  >
+                    下载页
+                  </button>
+                  <span className="text-[#D2D2D7]">·</span>
+                  <button
+                    type="button"
+                    onClick={openReleasesPage}
+                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                  >
+                    更新记录
+                  </button>
+                  <span className="text-[#D2D2D7]">·</span>
+                  <a
+                    href="https://www.yuketang.cn"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#1D1D1F] transition-colors"
+                  >
+                    雨课堂官网
+                  </a>
+                  <span className="text-[#D2D2D7]">·</span>
+                  <a
+                    href="https://www.educoder.net"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#1D1D1F] transition-colors"
+                  >
+                    头歌官网
+                  </a>
+                  <span className="text-[#D2D2D7]">·</span>
+                  <button
+                    type="button"
+                    onClick={() => openPolicyPage('terms')}
+                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                  >
+                    服务条款
+                  </button>
+                  <span className="text-[#D2D2D7]">·</span>
+                  <button
+                    type="button"
+                    onClick={() => openPolicyPage('privacy')}
+                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                  >
+                    隐私政策
+                  </button>
+                  <span className="text-[#D2D2D7]">·</span>
+                  <a
+                    href="https://blog.jiclub.site"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#1D1D1F] transition-colors"
+                  >
+                    博客
+                  </a>
+                  <span className="text-[#D2D2D7]">·</span>
+                  <a
+                    href={GITHUB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#1D1D1F] transition-colors"
+                  >
+                    GitHub
+                  </a>
+                </div>
+              </footer>
+            </div>
+          </section>
+        </div>
       ) : (
-        /* ==================== PAGE VIEW 1: APP STORE DETAIL HOME PAGE ==================== */
-        <main className="w-full px-4 sm:px-6 md:px-8">
+        /* ==================== PAGE VIEW 1: APP STORE DETAIL DOWNLOAD PAGE (store) ==================== */
+        <main className="w-full px-4 sm:px-6 md:px-8 pb-14">
           {/* 2. APP HEADER */}
           <section className="pt-4 sm:pt-6 pb-5 sm:pb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="flex items-stretch gap-4 sm:gap-5">
@@ -1665,7 +2645,7 @@ function AppContent() {
                     </span>
                   </div>
                   <p className="text-[13px] sm:text-[15px] text-[#8E8E93] mt-0.5 truncate">
-                    雨课堂、头歌（EduCoder）与学校教务助手
+                    一个工小湖，装下所有繁杂 · 智慧教务、雨课堂与头歌实训
                   </p>
                 </div>
 
@@ -1732,10 +2712,10 @@ function AppContent() {
                 </div>
                 <div>
                   <div className="text-[13px] font-bold text-[#1C1C1E]">
-                    iOS 客户端
+                    iOS TestFlight
                   </div>
                   <div className="text-[11px] text-[#8E8E93] mt-0.5">
-                    {latestVersion} · 立即下载
+                    限时 10,000 名用户体验
                   </div>
                 </div>
               </a>
@@ -1828,7 +2808,7 @@ function AppContent() {
             </div>
           </section>
 
-          {/* 5. PREVIEW (预览) */}
+          {/* 5. PREVIEW (预览 - 精选 6 张雨课堂与头歌实机截图) */}
           <section className="py-6 border-b border-[#E5E5EA] space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
@@ -1836,14 +2816,14 @@ function AppContent() {
               </h2>
               <div className="flex md:hidden items-center gap-1.5">
                 <button
-                  onClick={() => scrollByStep('left')}
+                  onClick={() => scrollContainerByStep(scrollRef, 'left')}
                   className="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-[#1C1C1E] cursor-pointer"
                   aria-label="上一张"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => scrollByStep('right')}
+                  onClick={() => scrollContainerByStep(scrollRef, 'right')}
                   className="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-[#1C1C1E] cursor-pointer"
                   aria-label="下一张"
                 >
@@ -1854,11 +2834,12 @@ function AppContent() {
 
             <div
               ref={scrollRef}
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUpOrLeave}
-              onMouseLeave={handleMouseUpOrLeave}
-              className={`flex md:grid md:grid-cols-6 items-start gap-3 sm:gap-3.5 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar select-none touch-pan-x ${
+              onMouseDown={handleCarouselMouseDown}
+              onMouseMove={handleCarouselMouseMove}
+              onMouseUp={handleCarouselMouseUpOrLeave}
+              onMouseLeave={handleCarouselMouseUpOrLeave}
+              style={{ WebkitOverflowScrolling: 'touch' }}
+              className={`flex md:grid md:grid-cols-6 items-start gap-3 sm:gap-3.5 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar select-none ${
                 isDragging
                   ? 'cursor-grabbing'
                   : 'cursor-grab md:cursor-pointer snap-x snap-mandatory md:snap-none'
@@ -1869,18 +2850,26 @@ function AppContent() {
                   key={shot.id}
                   onClick={() => {
                     if (dragDistance < 8) {
-                      setLightboxIdx(idx);
+                      setLightboxState({
+                        items: SCREENSHOTS,
+                        index: idx
+                      });
                     }
                   }}
-                  className="snap-start shrink-0 w-[196px] sm:w-[210px] md:w-full rounded-[18px] lg:rounded-[22px] overflow-hidden border border-black/[0.08] bg-[#F2F2F7] shadow-2xs hover:opacity-95 transition-opacity cursor-pointer"
+                  className="snap-start shrink-0 w-[196px] sm:w-[210px] md:w-full flex flex-col cursor-pointer group"
                 >
-                  <img
-                    src={shot.src}
-                    alt={shot.title}
-                    draggable={false}
-                    referrerPolicy="no-referrer"
-                    className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none"
-                  />
+                  <div className="rounded-[18px] lg:rounded-[22px] overflow-hidden border border-black/[0.08] bg-[#F2F2F7] shadow-2xs group-hover:opacity-95 transition-opacity">
+                    <img
+                      src={shot.src}
+                      alt={shot.title}
+                      draggable={false}
+                      referrerPolicy="no-referrer"
+                      className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none"
+                    />
+                  </div>
+                  <span className="mt-1.5 text-[12px] font-medium text-[#8E8E93] truncate px-0.5">
+                    {shot.title}
+                  </span>
                 </div>
               ))}
             </div>
@@ -1933,7 +2922,7 @@ function AppContent() {
                 </div>
               </div>
 
-              <div className="lg:col-span-8 flex md:grid md:grid-cols-3 items-stretch gap-3.5 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar snap-x snap-mandatory md:snap-none touch-pan-x">
+              <div className="lg:col-span-8 flex md:grid md:grid-cols-3 items-stretch gap-3.5 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar snap-x snap-mandatory md:snap-none">
                 {REVIEWS.map((rev) => (
                   <div
                     key={rev.id}
@@ -1969,133 +2958,58 @@ function AppContent() {
             </div>
           </section>
 
-          {/* 7. INFORMATION TABLE (信息) */}
-          <section className="py-6 space-y-3">
+          {/* 7. INFORMATION TABLE (简约 iOS App Store 信息栏) */}
+          <section className="py-6 space-y-2">
             <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
               信息
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 sm:gap-x-8 lg:gap-x-10 divide-y divide-[#E5E5EA] sm:divide-y-0 text-[14px]">
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">微信小程序</span>
-                <button
-                  onClick={() => setGetSheetOpen(true)}
-                  className="text-[#007AFF] font-medium hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  微信扫码使用
-                </button>
+            <div className="divide-y divide-[#E5E5EA] text-[14px]">
+              <div className="py-3 flex items-center justify-between gap-4">
+                <span className="text-[#8E8E93]">销售商</span>
+                <span className="text-[#1C1C1E]">Cталин</span>
               </div>
 
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">Android 客户端</span>
-                <a
-                  href={ANDROID_DOWNLOAD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>{latestVersion} · 下载</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+              <div className="py-3 flex items-center justify-between gap-4">
+                <span className="text-[#8E8E93]">类别</span>
+                <span className="text-[#1C1C1E]">教育</span>
               </div>
 
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">iOS 客户端</span>
+              <div className="py-3 flex items-center justify-between gap-4">
+                <span className="text-[#8E8E93]">兼容性</span>
+                <span className="text-[#1C1C1E]">微信小程序 · iOS · Android</span>
+              </div>
+
+              <div className="py-3 flex items-center justify-between gap-4">
+                <span className="text-[#8E8E93]">iOS 公测</span>
                 <a
                   href={IOS_DOWNLOAD_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="text-[#007AFF] hover:opacity-80 transition-opacity"
                 >
-                  <span>{latestVersion} · 下载</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">更新日志</span>
-                <button
-                  type="button"
-                  onClick={openReleasesPage}
-                  className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>{latestVersion} · 历史记录</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">支持系统</span>
-                <span className="text-[#1C1C1E] truncate">
-                  雨课堂 · 头歌 (EduCoder) · 教务
-                </span>
-              </div>
-
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">GitHub</span>
-                <a
-                  href={GITHUB_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-                >
-                  <span>StalinDev54/gongxiaohu</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">条款与隐私</span>
-                <div className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openPolicyPage('terms')}
-                    className="text-[#007AFF] font-medium hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>服务条款</span>
-                  </button>
-                  <span className="text-[#C7C7CC]">·</span>
-                  <button
-                    type="button"
-                    onClick={() => openPolicyPage('privacy')}
-                    className="text-[#007AFF] font-medium hover:underline cursor-pointer"
-                  >
-                    隐私政策
-                  </button>
-                </div>
-              </div>
-
-              <div className="py-3 sm:border-b sm:border-[#E5E5EA] flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93] whitespace-nowrap shrink-0">开发者博客</span>
-                <a
-                  href="https://blog.jiclub.site/2026/yuketang-deep-dive"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#007AFF] hover:underline whitespace-nowrap shrink-0"
-                >
-                  Cталин
+                  TestFlight（限时 10,000 名体验）
                 </a>
               </div>
             </div>
 
-            <div className="pt-5 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-xs text-[#8E8E93]">
+            <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#8E8E93]">
               <span>© 2026 Cталин · 湘ICP备2025137878号</span>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => openPolicyPage('terms')}
-                  className="text-[#007AFF] hover:underline cursor-pointer"
+                  className="text-[#636366] hover:text-[#007AFF] transition-colors cursor-pointer"
                 >
-                  用户服务条款
+                  服务条款
                 </button>
-                <span className="text-[#D1D1D6]">|</span>
+                <span className="text-[#D1D1D6]">·</span>
                 <button
                   type="button"
                   onClick={() => openPolicyPage('privacy')}
-                  className="text-[#007AFF] hover:underline cursor-pointer"
+                  className="text-[#636366] hover:text-[#007AFF] transition-colors cursor-pointer"
                 >
-                  隐私权政策
+                  隐私政策
                 </button>
               </div>
             </div>
@@ -2103,20 +3017,20 @@ function AppContent() {
         </main>
       )}
 
-      {/* ==================== ULTRA-CLEAN "获取" MODAL ==================== */}
+      {/* ==================== ULTRA-CLEAN iOS "获取" SHEET ==================== */}
       {getSheetOpen && (
         <div
           onClick={() => setGetSheetOpen(false)}
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-t-[28px] sm:rounded-[28px] max-w-[400px] w-full p-6 pb-8 sm:pb-6 space-y-5 shadow-2xl"
+            className="bg-white rounded-t-[26px] sm:rounded-[26px] max-w-[380px] w-full p-6 pb-8 sm:pb-6 space-y-5 shadow-2xl"
           >
-            <div className="w-9 h-1 rounded-full bg-[#D1D1D6] mx-auto -mt-2 mb-2 sm:hidden" />
+            <div className="w-9 h-1 rounded-full bg-[#D1D1D6] mx-auto -mt-2 mb-1 sm:hidden" />
 
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <img
                   src={LOGO_URL}
                   onError={(e) => {
@@ -2126,9 +3040,9 @@ function AppContent() {
                   }}
                   alt="工小湖"
                   referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-xl border border-black/[0.08] object-contain p-0.5 shrink-0"
+                  className="w-9 h-9 rounded-xl border border-black/[0.08] object-contain p-0.5 shrink-0"
                 />
-                <span className="text-base font-bold text-[#1C1C1E]">
+                <span className="text-[16px] font-bold text-[#1C1C1E]">
                   获取工小湖
                 </span>
               </div>
@@ -2141,25 +3055,44 @@ function AppContent() {
               </button>
             </div>
 
-            <div className="py-2 flex flex-col items-center text-center space-y-2.5">
+            <div className="py-1 flex flex-col items-center text-center space-y-2">
               <img
                 src="/blog-assets/qrcode_clean.png"
                 alt="微信小程序码"
                 referrerPolicy="no-referrer"
-                className="w-44 h-44 rounded-2xl border border-black/[0.06] p-2 bg-white"
+                className="w-40 h-40 rounded-2xl border border-black/[0.06] p-2 bg-white"
               />
-              <span className="text-xs text-[#8E8E93]">
-                微信扫一扫上方二维码，立即打开小程序
+              <span className="text-[12px] text-[#8E8E93]">
+                微信扫一扫，立即使用小程序
               </span>
             </div>
 
-            <div className="border-t border-[#E5E5EA] divide-y divide-[#E5E5EA] text-sm">
-              <div className="py-3.5 flex items-center justify-between gap-4">
+            <div className="border-t border-[#E5E5EA] divide-y divide-[#E5E5EA] text-[14px]">
+              <div className="py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#1C1C1E] truncate">
+                    iOS 客户端（TestFlight）
+                  </div>
+                  <div className="text-[12px] text-[#8E8E93] truncate">
+                    限时 10,000 名用户体验
+                  </div>
+                </div>
+                <a
+                  href={IOS_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#007AFF] text-[13px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                >
+                  获取
+                </a>
+              </div>
+
+              <div className="py-3.5 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-semibold text-[#1C1C1E] truncate">
                     Android 客户端
                   </div>
-                  <div className="text-xs text-[#8E8E93] truncate">
+                  <div className="text-[12px] text-[#8E8E93] truncate">
                     {latestVersion} · {latestApkAsset ? latestApkAsset.size : '15.5 MB'}
                   </div>
                 </div>
@@ -2167,48 +3100,9 @@ function AppContent() {
                   href={ANDROID_DOWNLOAD_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-4 py-1.5 rounded-full bg-[#007AFF] hover:bg-[#0066CC] text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  className="px-4 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#007AFF] text-[13px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                 >
-                  下载 APK
-                </a>
-              </div>
-
-              <div className="py-3.5 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#1C1C1E] truncate">
-                    iOS 客户端
-                  </div>
-                  <div className="text-xs text-[#8E8E93] truncate">
-                    {latestVersion} · GitHub Releases
-                  </div>
-                </div>
-                <a
-                  href={IOS_DOWNLOAD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-1.5 rounded-full bg-[#007AFF] hover:bg-[#0066CC] text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                >
-                  下载 iOS
-                </a>
-              </div>
-
-              <div className="py-3.5 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#1C1C1E] truncate">
-                    GitHub 仓库
-                  </div>
-                  <div className="text-xs text-[#8E8E93] truncate">
-                    StalinDev54/gongxiaohu
-                  </div>
-                </div>
-                <a
-                  href={GITHUB_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1C1C1E] text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <Github className="w-3.5 h-3.5" />
-                  <span>查看</span>
+                  获取
                 </a>
               </div>
             </div>
@@ -2216,26 +3110,59 @@ function AppContent() {
         </div>
       )}
 
-      {/* ==================== SCREENSHOT LIGHTBOX MODAL ==================== */}
-      {activeLightbox && lightboxIdx !== null && (
+      {/* ==================== SWIPEABLE SCREENSHOT LIGHTBOX MODAL ==================== */}
+      {activeLightbox && lightboxState && (
         <div
-          onClick={() => setLightboxIdx(null)}
+          onClick={() => setLightboxState(null)}
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-sm w-full bg-white rounded-3xl p-3.5 space-y-2.5 shadow-2xl"
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartXRef.current === null) return;
+              const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+              const diff = endX - touchStartXRef.current;
+              const len = lightboxState.items.length;
+              if (Math.abs(diff) > 40 && len > 1) {
+                if (diff > 0) {
+                  setLightboxState((prev) =>
+                    prev ? { ...prev, index: (prev.index - 1 + len) % len } : null
+                  );
+                } else {
+                  setLightboxState((prev) =>
+                    prev ? { ...prev, index: (prev.index + 1) % len } : null
+                  );
+                }
+              }
+              touchStartXRef.current = null;
+            }}
+            className="relative max-w-sm w-full bg-white rounded-3xl p-3.5 space-y-2.5 shadow-2xl select-none"
           >
-            <div className="flex items-center justify-between px-1">
-              <span className="text-sm font-bold text-[#1C1C1E]">
-                {activeLightbox.title}
-              </span>
-              <button
-                onClick={() => setLightboxIdx(null)}
-                className="w-7 h-7 rounded-full bg-[#F2F2F7] flex items-center justify-center text-[#6E6E73] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+            <div className="flex items-center justify-between px-1 gap-2">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[#1C1C1E] truncate">
+                  {activeLightbox.title}
+                </div>
+                {activeLightbox.sub && (
+                  <div className="text-[11.5px] text-[#8E8E93] truncate">
+                    {activeLightbox.sub}
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] font-mono text-[#8E8E93]">
+                  {lightboxState.index + 1} / {lightboxState.items.length}
+                </span>
+                <button
+                  onClick={() => setLightboxState(null)}
+                  className="w-7 h-7 rounded-full bg-[#F2F2F7] flex items-center justify-center text-[#6E6E73] shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div className="relative bg-[#F2F2F7] rounded-2xl overflow-hidden flex items-center justify-center">
@@ -2243,26 +3170,36 @@ function AppContent() {
                 src={activeLightbox.src}
                 alt={activeLightbox.title}
                 referrerPolicy="no-referrer"
-                className="max-h-[75vh] w-auto object-contain"
+                className="max-h-[74vh] w-auto object-contain"
               />
-              <button
-                onClick={() =>
-                  setLightboxIdx(
-                    (lightboxIdx - 1 + SCREENSHOTS.length) % SCREENSHOTS.length
-                  )
-                }
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1C1C1E] cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() =>
-                  setLightboxIdx((lightboxIdx + 1) % SCREENSHOTS.length)
-                }
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1C1C1E] cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {lightboxState.items.length > 1 && (
+                <>
+                  <button
+                    onClick={() => {
+                      const len = lightboxState.items.length;
+                      setLightboxState((prev) =>
+                        prev ? { ...prev, index: (prev.index - 1 + len) % len } : null
+                      );
+                    }}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1C1C1E] cursor-pointer"
+                    aria-label="上一张"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      const len = lightboxState.items.length;
+                      setLightboxState((prev) =>
+                        prev ? { ...prev, index: (prev.index + 1) % len } : null
+                      );
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1C1C1E] cursor-pointer"
+                    aria-label="下一张"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
