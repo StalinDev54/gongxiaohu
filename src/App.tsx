@@ -958,8 +958,46 @@ function AppContent() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxState]);
 
+  // 60fps Mouse-Hover Left/Right Proportional Auto-Scroll Engine
+  const hoverAutoScrollElRef = useRef<HTMLDivElement | null>(null);
+  const hoverAutoScrollSpeedRef = useRef<number>(0);
+  const hoverRafRef = useRef<number | null>(null);
+
+  const stopHoverAutoScroll = useCallback(() => {
+    hoverAutoScrollSpeedRef.current = 0;
+    hoverAutoScrollElRef.current = null;
+    if (hoverRafRef.current !== null) {
+      cancelAnimationFrame(hoverRafRef.current);
+      hoverRafRef.current = null;
+    }
+  }, []);
+
+  const ensureHoverAutoScrollLoop = useCallback(() => {
+    if (hoverRafRef.current !== null) return;
+    const tick = () => {
+      const el = hoverAutoScrollElRef.current;
+      const speed = hoverAutoScrollSpeedRef.current;
+      if (el && Math.abs(speed) > 0.08 && !activeDragElRef.current) {
+        el.scrollLeft += speed;
+        hoverRafRef.current = requestAnimationFrame(tick);
+      } else {
+        hoverRafRef.current = null;
+      }
+    };
+    hoverRafRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (hoverRafRef.current !== null) {
+        cancelAnimationFrame(hoverRafRef.current);
+      }
+    };
+  }, []);
+
   const handleCarouselMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    stopHoverAutoScroll();
     const el = e.currentTarget;
     activeDragElRef.current = el;
     setIsDragging(true);
@@ -969,30 +1007,48 @@ function AppContent() {
   };
 
   const handleCarouselMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDragging || activeDragElRef.current !== e.currentTarget) return;
     const el = e.currentTarget;
-    e.preventDefault();
-    const x = e.pageX - el.offsetLeft;
-    const walk = (x - startX) * 1.25;
-    setDragDistance(Math.abs(walk));
-    el.scrollLeft = scrollLeftStart - walk;
+    if (isDragging && activeDragElRef.current === el) {
+      e.preventDefault();
+      const x = e.pageX - el.offsetLeft;
+      const walk = (x - startX) * 1.25;
+      setDragDistance(Math.abs(walk));
+      el.scrollLeft = scrollLeftStart - walk;
+      return;
+    }
+
+    // Automatic proportional left/right glide based on horizontal mouse position
+    if (el.scrollWidth <= el.clientWidth) {
+      stopHoverAutoScroll();
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    if (!rect.width) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+
+    // Left 38% zone -> glide left; Right 38% zone -> glide right; Center 24% -> rest
+    let speed = 0;
+    if (ratio < 0.38) {
+      const intensity = (0.38 - ratio) / 0.38;
+      speed = -Math.pow(intensity, 1.15) * 9.5;
+    } else if (ratio > 0.62) {
+      const intensity = (ratio - 0.62) / 0.38;
+      speed = Math.pow(intensity, 1.15) * 9.5;
+    }
+
+    hoverAutoScrollElRef.current = el;
+    hoverAutoScrollSpeedRef.current = speed;
+    if (Math.abs(speed) > 0.08) {
+      ensureHoverAutoScrollLoop();
+    }
   };
 
   const handleCarouselMouseUpOrLeave = () => {
+    stopHoverAutoScroll();
     if (isDragging) {
       setIsDragging(false);
       activeDragElRef.current = null;
     }
-  };
-
-  const scrollContainerByStep = (
-    ref: React.RefObject<HTMLDivElement | null>,
-    dir: 'left' | 'right'
-  ) => {
-    const el = ref.current;
-    if (!el) return;
-    const step = Math.max(230, Math.round(el.clientWidth * 0.55));
-    el.scrollBy({ left: dir === 'left' ? -step : step, behavior: 'smooth' });
   };
 
   const handleShare = () => {
@@ -2171,29 +2227,6 @@ function AppContent() {
                     抽屉式代码终端 · 8,930 门名校实训 · 促进教育公平
                   </p>
                 </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.08 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={() => scrollContainerByStep(educoderScrollRef, 'left')}
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F2F2F7]/90 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] transition-colors cursor-pointer"
-                    aria-label="向左滑动"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </motion.button>
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.08 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={() => scrollContainerByStep(educoderScrollRef, 'right')}
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F2F2F7]/90 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] transition-colors cursor-pointer"
-                    aria-label="向右滑动"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </motion.button>
-                </div>
               </motion.div>
 
               <div
@@ -2203,10 +2236,10 @@ function AppContent() {
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-5 overflow-x-auto pt-2 pb-3 no-scrollbar select-none ${
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
                   isDragging
                     ? 'cursor-grabbing'
-                    : 'cursor-grab snap-x snap-mandatory'
+                    : 'cursor-grab snap-x snap-mandatory sm:snap-none'
                 }`}
               >
                 {EDUCODER_GALLERY.map((shot, idx) => (
@@ -2231,7 +2264,7 @@ function AppContent() {
                         });
                       }
                     }}
-                    className="snap-start shrink-0 w-[184px] sm:w-[220px] flex flex-col cursor-pointer group"
+                    className="snap-start shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
                   >
                     <div className="relative rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
                       <img
@@ -2288,29 +2321,6 @@ function AppContent() {
                     快速进班 · 百页课件秒开 · 教务课表成绩与超时补交
                   </p>
                 </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.08 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={() => scrollContainerByStep(yuketangScrollRef, 'left')}
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/85 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] border border-black/[0.05] transition-colors cursor-pointer"
-                    aria-label="向左滑动"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </motion.button>
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.08 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={() => scrollContainerByStep(yuketangScrollRef, 'right')}
-                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/85 backdrop-blur-md hover:bg-[#E5E5EA] flex items-center justify-center text-[#1D1D1F] border border-black/[0.05] transition-colors cursor-pointer"
-                    aria-label="向右滑动"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </motion.button>
-                </div>
               </motion.div>
 
               <div
@@ -2320,10 +2330,10 @@ function AppContent() {
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-5 overflow-x-auto pt-2 pb-3 no-scrollbar select-none ${
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
                   isDragging
                     ? 'cursor-grabbing'
-                    : 'cursor-grab snap-x snap-mandatory'
+                    : 'cursor-grab snap-x snap-mandatory sm:snap-none'
                 }`}
               >
                 {YUKETANG_GALLERY.map((shot, idx) => (
@@ -2348,7 +2358,7 @@ function AppContent() {
                         });
                       }
                     }}
-                    className="snap-start shrink-0 w-[184px] sm:w-[220px] flex flex-col cursor-pointer group"
+                    className="snap-start shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
                   >
                     <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-white border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
                       <img
@@ -2814,22 +2824,6 @@ function AppContent() {
               <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
                 预览
               </h2>
-              <div className="flex md:hidden items-center gap-1.5">
-                <button
-                  onClick={() => scrollContainerByStep(scrollRef, 'left')}
-                  className="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-[#1C1C1E] cursor-pointer"
-                  aria-label="上一张"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => scrollContainerByStep(scrollRef, 'right')}
-                  className="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-[#1C1C1E] cursor-pointer"
-                  aria-label="下一张"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
             </div>
 
             <div
@@ -2842,7 +2836,7 @@ function AppContent() {
               className={`flex md:grid md:grid-cols-6 items-start gap-3 sm:gap-3.5 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar select-none ${
                 isDragging
                   ? 'cursor-grabbing'
-                  : 'cursor-grab md:cursor-pointer snap-x snap-mandatory md:snap-none'
+                  : 'cursor-grab md:cursor-pointer snap-x snap-mandatory sm:snap-none'
               }`}
             >
               {SCREENSHOTS.map((shot, idx) => (
@@ -3110,24 +3104,53 @@ function AppContent() {
         </div>
       )}
 
-      {/* ==================== SWIPEABLE SCREENSHOT LIGHTBOX MODAL ==================== */}
-      {activeLightbox && lightboxState && (
-        <div
-          onClick={() => setLightboxState(null)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => {
-              touchStartXRef.current = e.touches[0]?.clientX ?? null;
-            }}
-            onTouchEnd={(e) => {
-              if (touchStartXRef.current === null) return;
-              const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-              const diff = endX - touchStartXRef.current;
-              const len = lightboxState.items.length;
-              if (Math.abs(diff) > 40 && len > 1) {
-                if (diff > 0) {
+      {/* ==================== APPLE macOS / iOS FROSTED GLASS QUICK-LOOK LIGHTBOX ==================== */}
+      <AnimatePresence>
+        {activeLightbox && lightboxState && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={() => setLightboxState(null)}
+            className="fixed inset-0 z-50 bg-[#08080C]/80 backdrop-blur-2xl flex flex-col items-center justify-between p-4 sm:p-7 select-none overflow-hidden"
+          >
+            {/* Ambient Gaussian Blur Splash behind Lightbox Stage */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+            >
+              <div className="w-[360px] h-[360px] sm:w-[540px] sm:h-[540px] rounded-full bg-gradient-to-tr from-[#007AFF]/25 via-[#32ADE6]/20 to-[#5856D6]/25 blur-[110px]" />
+            </div>
+
+            {/* Top Floating Minimal Bar */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-full max-w-[1040px] flex items-center justify-between"
+            >
+              <div className="px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-xl border border-white/15 text-white/90 text-[12.5px] font-mono tabular-nums">
+                {lightboxState.index + 1} / {lightboxState.items.length}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setLightboxState(null)}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-xl border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+                aria-label="关闭预览"
+              >
+                <X className="w-4.5 h-4.5" />
+              </button>
+            </div>
+
+            {/* Center Frameless iPhone Screenshot Stage (Click Left/Right Half to Switch) */}
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                const len = lightboxState.items.length;
+                if (len <= 1) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                if (clickX < rect.width / 2) {
                   setLightboxState((prev) =>
                     prev ? { ...prev, index: (prev.index - 1 + len) % len } : null
                   );
@@ -3136,74 +3159,89 @@ function AppContent() {
                     prev ? { ...prev, index: (prev.index + 1) % len } : null
                   );
                 }
-              }
-              touchStartXRef.current = null;
-            }}
-            className="relative max-w-sm w-full bg-white rounded-3xl p-3.5 space-y-2.5 shadow-2xl select-none"
-          >
-            <div className="flex items-center justify-between px-1 gap-2">
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-[#1C1C1E] truncate">
-                  {activeLightbox.title}
-                </div>
-                {activeLightbox.sub && (
-                  <div className="text-[11.5px] text-[#8E8E93] truncate">
-                    {activeLightbox.sub}
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[11px] font-mono text-[#8E8E93]">
-                  {lightboxState.index + 1} / {lightboxState.items.length}
-                </span>
-                <button
-                  onClick={() => setLightboxState(null)}
-                  className="w-7 h-7 rounded-full bg-[#F2F2F7] flex items-center justify-center text-[#6E6E73] shrink-0 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              }}
+              onTouchStart={(e) => {
+                touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (touchStartXRef.current === null) return;
+                const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+                const diff = endX - touchStartXRef.current;
+                const len = lightboxState.items.length;
+                if (Math.abs(diff) > 36 && len > 1) {
+                  if (diff > 0) {
+                    setLightboxState((prev) =>
+                      prev ? { ...prev, index: (prev.index - 1 + len) % len } : null
+                    );
+                  } else {
+                    setLightboxState((prev) =>
+                      prev ? { ...prev, index: (prev.index + 1) % len } : null
+                    );
+                  }
+                }
+                touchStartXRef.current = null;
+              }}
+              className="relative z-10 my-auto flex items-center justify-center cursor-pointer"
+              title="点击图片左半侧切换上一张，右半侧切换下一张"
+            >
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={activeLightbox.src}
+                  src={activeLightbox.src}
+                  alt={activeLightbox.title}
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  initial={{ opacity: 0, scale: 0.94, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                  className="max-h-[70vh] sm:max-h-[75vh] w-auto rounded-[24px] sm:rounded-[32px] shadow-[0_32px_90px_-12px_rgba(0,0,0,0.75)] ring-1 ring-white/20 object-contain"
+                />
+              </AnimatePresence>
             </div>
 
-            <div className="relative bg-[#F2F2F7] rounded-2xl overflow-hidden flex items-center justify-center">
-              <img
-                src={activeLightbox.src}
-                alt={activeLightbox.title}
-                referrerPolicy="no-referrer"
-                className="max-h-[74vh] w-auto object-contain"
-              />
+            {/* Bottom Floating iOS Frosted Glass Caption & Dot Switcher Dock */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-full max-w-lg rounded-[22px] bg-white/10 backdrop-blur-2xl border border-white/15 px-5 py-3.5 text-center shadow-2xl"
+            >
+              <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-white truncate">
+                {activeLightbox.title}
+              </div>
+              {activeLightbox.sub && (
+                <div className="mt-0.5 text-[12px] sm:text-[13px] text-white/70 truncate">
+                  {activeLightbox.sub}
+                </div>
+              )}
+
               {lightboxState.items.length > 1 && (
-                <>
-                  <button
-                    onClick={() => {
-                      const len = lightboxState.items.length;
-                      setLightboxState((prev) =>
-                        prev ? { ...prev, index: (prev.index - 1 + len) % len } : null
-                      );
-                    }}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1C1C1E] cursor-pointer"
-                    aria-label="上一张"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      const len = lightboxState.items.length;
-                      setLightboxState((prev) =>
-                        prev ? { ...prev, index: (prev.index + 1) % len } : null
-                      );
-                    }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow flex items-center justify-center text-[#1C1C1E] cursor-pointer"
-                    aria-label="下一张"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </>
+                <div className="mt-2.5 flex items-center justify-center gap-1.5">
+                  {lightboxState.items.map((item, dotIdx) => {
+                    const isCurrent = dotIdx === lightboxState.index;
+                    return (
+                      <button
+                        key={item.src + dotIdx}
+                        type="button"
+                        onClick={() =>
+                          setLightboxState((prev) =>
+                            prev ? { ...prev, index: dotIdx } : null
+                          )
+                        }
+                        aria-label={`切换到第 ${dotIdx + 1} 张`}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'w-6 bg-white'
+                            : 'w-1.5 bg-white/35 hover:bg-white/60'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
