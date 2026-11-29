@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Award,
   BookOpen,
   Calendar,
   Check,
@@ -12,6 +13,8 @@ import {
   Github,
   GraduationCap,
   History,
+  Menu,
+  Navigation,
   Package,
   QrCode,
   RefreshCw,
@@ -33,6 +36,7 @@ const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
 const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases`;
 const ANDROID_DOWNLOAD_URL = 'https://pan.quark.cn/s/236c3ee4c001#/list/share';
 const IOS_DOWNLOAD_URL = 'https://testflight.apple.com/join/NFbV8uzn';
+const PRO_SHOP_URL = 'https://shop.jiclub.site/item/1';
 const RELEASES_CACHE_KEY = 'gxh_github_releases_cache_v1';
 
 interface ScreenshotItem {
@@ -531,6 +535,84 @@ const SCREENSHOTS: ScreenshotItem[] = [
   }
 ];
 
+interface AppStorePosterItem {
+  id: string;
+  headlineTop: string;
+  headlineAccent: string;
+  headlineBottom?: string;
+  sub?: string;
+  bgClass: string;
+  textClass: string;
+  accentClass: string;
+  title: string;
+  src: string;
+}
+
+const APP_STORE_POSTERS: AppStorePosterItem[] = [
+  {
+    id: 'poster-1',
+    headlineTop: '开课自动感知，',
+    headlineAccent: '快速进班',
+    headlineBottom: '一步直达课堂。',
+    bgClass: 'bg-gradient-to-b from-[#EDE8DC] via-[#E5DFD0] to-[#D6CEBC]',
+    textClass: 'text-[#18181B]',
+    accentClass: 'text-[#9E7B1C] italic',
+    title: '雨课堂快速进班',
+    src: '/blog-assets/02_home_live_class.png'
+  },
+  {
+    id: 'poster-2',
+    headlineTop: '抽屉式代码终端，',
+    headlineAccent: '随时动手实训。',
+    bgClass: 'bg-gradient-to-b from-[#D27A2C] via-[#DC8634] to-[#B8621B]',
+    textClass: 'text-white',
+    accentClass: 'text-[#FFF3D6] italic',
+    title: '头歌抽屉式代码终端',
+    src: '/blog-assets/educoder_01_code_drawer.png'
+  },
+  {
+    id: 'poster-3',
+    headlineTop: '百页课件与习题，',
+    headlineAccent: '终于丝滑同屏。',
+    bgClass: 'bg-gradient-to-b from-[#DCE2EE] via-[#CFD7E8] to-[#BFC9DF]',
+    textClass: 'text-[#2D3648]',
+    accentClass: 'text-[#4E6CE6] italic',
+    title: '百页课件丝滑预览',
+    src: '/blog-assets/05_slides_bgp_preview.png'
+  },
+  {
+    id: 'poster-4',
+    headlineTop: '8,930 门名校实训，',
+    headlineAccent: '一键自动通关。',
+    sub: '支持自动审题思路参考、代码高亮与云端容器评测。',
+    bgClass: 'bg-gradient-to-b from-[#1D356B] via-[#23407E] to-[#152852]',
+    textClass: 'text-white',
+    accentClass: 'text-[#93C5FD] italic',
+    title: '8,930 门头歌实训',
+    src: '/blog-assets/educoder_02_home_shixun.png'
+  },
+  {
+    id: 'poster-5',
+    headlineTop: '轻量弹窗点选即交，',
+    headlineAccent: '从不遮挡课件。',
+    bgClass: 'bg-gradient-to-b from-[#174E4F] via-[#1D6364] to-[#113B3C]',
+    textClass: 'text-white',
+    accentClass: 'text-[#6EE7B7] italic',
+    title: '随堂习题轻量弹窗',
+    src: '/blog-assets/07_quiz_single_choice.png'
+  },
+  {
+    id: 'poster-6',
+    headlineTop: '超时补交与本地草稿，',
+    headlineAccent: '时刻稳妥防丢。',
+    bgClass: 'bg-gradient-to-b from-[#3B2667] via-[#4A3080] to-[#291A4A]',
+    textClass: 'text-white',
+    accentClass: 'text-[#DDD6FE] italic',
+    title: '超时补交与草稿防丢',
+    src: '/blog-assets/03_quiz_timeout_makeup.png'
+  }
+];
+
 const REVIEWS: ReviewItem[] = [
   {
     id: 'r1',
@@ -640,6 +722,9 @@ const YUKETANG_GALLERY: GalleryShotItem[] = [
   }
 ];
 
+const EDUCODER_LOGO_URL = '/assets/aistudio/image_615e92d8.png';
+const YUKETANG_LOGO_URL = '/blog-assets/icon_yuketang.ico';
+
 const ECOSYSTEM_PLATFORMS = [
   {
     id: 'yuketang',
@@ -648,7 +733,7 @@ const ECOSYSTEM_PLATFORMS = [
     desc: '快速进班、百页课件丝滑预览与导出、随堂测验独立分栏与超时补答协同。',
     url: 'https://www.yuketang.cn',
     domain: 'yuketang.cn',
-    icon: '/blog-assets/icon_yuketang.ico'
+    icon: YUKETANG_LOGO_URL
   },
   {
     id: 'educoder',
@@ -657,9 +742,22 @@ const ECOSYSTEM_PLATFORMS = [
     desc: '8,930+ 动手实训项目、顶尖名校开放课、抽屉式移动代码终端与云端容器评测。',
     url: 'https://www.educoder.net',
     domain: 'educoder.net',
-    icon: '/blog-assets/icon_educoder.png'
+    icon: EDUCODER_LOGO_URL
   }
 ];
+
+function GitHubStarIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z" />
+    </svg>
+  );
+}
 
 function getInitialView(): PageView {
   try {
@@ -801,8 +899,9 @@ function AppContent() {
   const [scrollLeftStart, setScrollLeftStart] = useState(0);
   const [dragDistance, setDragDistance] = useState(0);
 
-  // Modals
+  // Modals & Mobile Menu
   const [getSheetOpen, setGetSheetOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
 
@@ -1155,119 +1254,6 @@ function AppContent() {
 
   return (
     <div className="min-h-screen w-full bg-white text-[#1C1C1E] antialiased selection:bg-[#007AFF] selection:text-white">
-      {/* ==================== STICKY COMPACT HEADER ON SCROLL (STORE PAGE ONLY) ==================== */}
-      {pageView === 'store' && (
-        <div
-          className={`fixed top-0 inset-x-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E5E5EA] transition-all duration-200 ${
-            showStickyBar
-              ? 'translate-y-0 opacity-100'
-              : '-translate-y-full opacity-0 pointer-events-none'
-          }`}
-        >
-          <div className="w-full px-4 sm:px-6 md:px-8 h-13 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={LOGO_URL}
-                onError={(e) => {
-                  if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
-                    e.currentTarget.src = LOGO_FALLBACK_URL;
-                  }
-                }}
-                alt="工小湖"
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-lg border border-black/[0.08] object-contain p-0.5 bg-white shrink-0"
-              />
-              <span className="text-[15px] font-bold text-[#1C1C1E] truncate">
-                工小湖
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <a
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-[#1C1C1E] transition-colors shrink-0"
-                title="GitHub 仓库"
-              >
-                <Github className="w-4 h-4" />
-              </a>
-              <button
-                onClick={() => setGetSheetOpen(true)}
-                className="px-5 py-1.5 rounded-full bg-[#007AFF] hover:bg-[#0066CC] active:scale-95 text-white text-[13px] font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                获取
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================== 1. TOP APP STORE ARTWORK BANNER (STORE PAGE ONLY) ==================== */}
-      {pageView === 'store' && (
-        <div className="relative w-full h-[156px] sm:h-[184px] md:h-[204px] bg-gradient-to-b from-[#DCE0E6] via-[#E8EBF0] to-[#F5F6F8] overflow-hidden select-none">
-          <BookOpen className="w-6 h-6 text-[#8E939E]/20 absolute top-6 left-[12%] -rotate-12" />
-          <GraduationCap className="w-7 h-7 text-[#8E939E]/20 absolute top-8 right-[14%] rotate-12" />
-          <Calendar className="w-6 h-6 text-[#8E939E]/20 absolute bottom-7 left-[22%] rotate-6" />
-          <FileText className="w-6 h-6 text-[#8E939E]/20 absolute bottom-8 right-[18%] -rotate-6" />
-          <Sparkles className="w-5 h-5 text-[#8E939E]/20 absolute top-1/3 left-[48%]" />
-
-          <div className="w-full px-4 sm:px-6 md:px-8 pt-3.5 sm:pt-4 flex items-center justify-between relative z-10">
-            <button
-              type="button"
-              onClick={handleTopBack}
-              className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors cursor-pointer"
-              title="返回"
-              aria-label="返回上一页"
-            >
-              <ChevronLeft className="w-5 h-5 -ml-0.5" />
-            </button>
-
-            <div className="flex items-center gap-2">
-              <a
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors"
-                title="GitHub"
-              >
-                <Github className="w-4 h-4" />
-              </a>
-              <button
-                onClick={handleShare}
-                className="w-9 h-9 rounded-full bg-white/80 backdrop-blur-md border border-black/[0.05] flex items-center justify-center text-[#1C1C1E] hover:bg-white transition-colors cursor-pointer"
-                title="复制链接"
-              >
-                {copiedLink ? (
-                  <Check className="w-4 h-4 text-[#007AFF]" />
-                ) : (
-                  <Share className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none pt-2">
-            <div className="flex items-center gap-2.5 sm:gap-3 opacity-40">
-              <img
-                src={LOGO_URL}
-                onError={(e) => {
-                  if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
-                    e.currentTarget.src = LOGO_FALLBACK_URL;
-                  }
-                }}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-contain grayscale contrast-125"
-              />
-              <span className="text-xl sm:text-2xl md:text-3xl font-light tracking-wide text-[#5C6068]">
-                GongXiaoHu
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ==================== PAGE VIEW 2: TERMS & PRIVACY POLICY (iOS Markdown Style matching Image 2) ==================== */}
       {pageView === 'terms' || pageView === 'privacy' ? (
         <div className="min-h-screen w-full bg-white pb-16">
@@ -1943,359 +1929,889 @@ function AppContent() {
           </main>
         </div>
       ) : pageView === 'landing' ? (
-        /* ==================== PAGE VIEW 0: ULTRA-MINIMALIST APPLE / iOS OFFICIAL WEBSITE LANDING PAGE ==================== */
-        <div className="min-h-screen w-full bg-white text-[#1D1D1F]">
-          {/* Apple Global Nav Style Top Bar (Strict 3-Zone Contract) */}
-          <header className="sticky top-0 z-40 h-12 bg-white/85 backdrop-blur-xl border-b border-black/[0.06]">
-            <div className="max-w-[1040px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-3 sm:gap-8">
-              <a
-                href="#top"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <img
-                  src={LOGO_URL}
-                  onError={(e) => {
-                    if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
-                      e.currentTarget.src = LOGO_FALLBACK_URL;
-                    }
-                  }}
-                  alt="工小湖"
-                  referrerPolicy="no-referrer"
-                  className="w-6 h-6 rounded-md border border-black/[0.08] object-contain p-0.5 bg-white shrink-0"
-                />
-                <span className="text-[16px] font-bold tracking-tight text-[#1D1D1F]">
-                  工小湖
-                </span>
-              </a>
-
-              <nav className="hidden md:flex items-center gap-7 text-[12.5px] font-medium text-[#1D1D1F]/75">
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('section-academic')}
-                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  校园教务与全场景
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('section-educoder')}
-                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  头歌实训
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('section-yuketang')}
-                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  雨课堂
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('section-acknowledgement')}
-                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  生态致谢
-                </button>
-                <button
-                  type="button"
-                  onClick={openReleasesPage}
-                  className="hover:text-[#1D1D1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  更新记录
-                </button>
-              </nav>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={GITHUB_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F5F5F7] hover:bg-[#E8E8ED] text-[#1D1D1F] text-[12px] font-semibold border border-black/[0.06] transition-colors whitespace-nowrap shrink-0"
-                  title="在 GitHub 上点亮星标"
-                >
-                  <Star className="w-3.5 h-3.5 text-[#FF9500] fill-[#FF9500]" />
-                  <span>星标</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={openStorePage}
-                  className="px-3.5 py-1 rounded-full bg-[#0071E3] hover:bg-[#0077ED] active:scale-95 text-white text-[12px] font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  获取
-                </button>
-              </div>
-            </div>
-          </header>
-
-          {/* 1. APPLE iOS FLUID GAUSSIAN BLUR COLOR SPLASH HERO */}
-          <section
-            onMouseMove={handleHeroPointerMove}
-            onClick={() => setSplashBurst((c) => c + 1)}
-            className="relative w-full overflow-hidden bg-[#FBFBFD] pt-12 pb-12 sm:pt-20 sm:pb-20 border-b border-black/[0.05]"
-          >
-            {/* ==================== DYNAMIC GAUSSIAN BLUR COLOR SPLASH CANVAS (高斯模糊流体泼溅动画层) ==================== */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden select-none"
+        /* ==================== PAGE VIEW 0: CLEAN CRAFT.DO (craft.do/zh-CN) OFFICIAL WEBSITE ==================== */
+        <div className="min-h-screen w-full bg-[#F6F4EF] text-[#141416] selection:bg-[#141416] selection:text-white">
+          {/* FIXED TOP PROMO BAR + FIXED FLOATING FROSTED PILL NAVBAR (Exact Craft.do Sticky Top Header) */}
+          <div className="fixed top-0 inset-x-0 z-40 pointer-events-none">
+            {/* 0.1 Top Black Confetti Promo Bar */}
+            <a
+              href={PRO_SHOP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pointer-events-auto group relative w-full bg-[#0B0B0D] hover:bg-[#141418] text-white h-9 sm:h-10 px-4 flex items-center justify-center text-center transition-colors select-none overflow-hidden"
             >
-              {/* Primary iOS Sapphire Blue Splash */}
-              <motion.div
-                animate={{
-                  x: ['-12%', '16%', '-6%', '-12%'],
-                  y: ['-8%', '14%', '-12%', '-8%'],
-                  scale: [1, 1.24, 0.92, 1],
-                  rotate: [0, 45, -30, 0]
-                }}
-                transition={{
-                  duration: 14,
-                  repeat: Infinity,
-                  ease: 'easeInOut'
-                }}
-                className="absolute -top-20 left-[12%] sm:left-[18%] w-[260px] h-[260px] sm:w-[440px] sm:h-[440px] rounded-full bg-gradient-to-tr from-[#007AFF]/45 via-[#32ADE6]/40 to-[#5AC8FA]/30 blur-[72px] sm:blur-[110px] mix-blend-multiply"
-              />
+              {/* Subtle Gold Confetti Dots matching Craft promo bar */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-3 sm:left-10 w-28 sm:w-44 opacity-70 flex items-center justify-around"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E8AC56] rotate-12" />
+                <span className="w-2 h-1 bg-[#F5D08A] -rotate-45 rounded-xs" />
+                <span className="w-1 h-1 rounded-full bg-white/70" />
+                <span className="w-1.5 h-1 bg-[#D98A26] rotate-45 rounded-xs" />
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-3 sm:right-10 w-28 sm:w-44 opacity-70 flex items-center justify-around"
+              >
+                <span className="w-1.5 h-1 bg-[#D98A26] -rotate-12 rounded-xs" />
+                <span className="w-1 h-1 rounded-full bg-white/70" />
+                <span className="w-2 h-1 bg-[#F5D08A] rotate-45 rounded-xs" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E8AC56]" />
+              </div>
 
-              {/* Secondary iOS Indigo / Violet Splash */}
-              <motion.div
-                animate={{
-                  x: ['14%', '-18%', '8%', '14%'],
-                  y: ['6%', '-14%', '12%', '6%'],
-                  scale: [1.1, 0.88, 1.22, 1.1],
-                  rotate: [0, -60, 35, 0]
-                }}
-                transition={{
-                  duration: 16,
-                  repeat: Infinity,
-                  ease: 'easeInOut'
-                }}
-                className="absolute -top-10 right-[10%] sm:right-[16%] w-[250px] h-[250px] sm:w-[420px] sm:h-[420px] rounded-full bg-gradient-to-bl from-[#5856D6]/40 via-[#AF52DE]/30 to-[#007AFF]/35 blur-[76px] sm:blur-[115px] mix-blend-multiply"
-              />
+              <div className="relative z-10 flex items-center justify-center gap-1.5 text-[12.5px] sm:text-[13.5px] whitespace-nowrap">
+                <span className="text-[#E8AC56] font-semibold">限时特惠</span>
+                <span className="text-white/60 group-hover:translate-x-0.5 transition-transform">→</span>
+                <span className="text-white/95 font-medium">解锁工小湖 Pro 全部特权</span>
+              </div>
+            </a>
 
-              {/* Tertiary iOS Warm Coral / Cyan Splash */}
-              <motion.div
-                animate={{
-                  x: ['-8%', '12%', '-14%', '-8%'],
-                  y: ['12%', '-10%', '6%', '12%'],
-                  scale: [0.95, 1.28, 1.04, 0.95]
-                }}
-                transition={{
-                  duration: 13,
-                  repeat: Infinity,
-                  ease: 'easeInOut'
-                }}
-                className="absolute bottom-[-40px] left-1/2 -translate-x-1/2 w-[280px] h-[220px] sm:w-[520px] sm:h-[340px] rounded-full bg-gradient-to-r from-[#32ADE6]/35 via-[#FF9500]/25 to-[#FF2D55]/25 blur-[80px] sm:blur-[120px] mix-blend-multiply"
-              />
-
-              {/* Interactive Pointer-Tracking Gaussian Splash Orb */}
-              <motion.div
-                animate={{
-                  left: `${splashPos.x}%`,
-                  top: `${splashPos.y}%`,
-                  scale: splashBurst % 2 === 0 ? 1 : 1.32
-                }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 90,
-                  damping: 22
-                }}
-                className="hidden sm:block absolute -translate-x-1/2 -translate-y-1/2 w-[360px] h-[360px] rounded-full bg-gradient-to-br from-[#007AFF]/35 via-[#32ADE6]/30 to-[#5856D6]/30 blur-[95px]"
-              />
-
-              {/* Ultra-Fine iOS Frosted Glass Diffuser Plane */}
-              <div className="absolute inset-0 bg-white/35 backdrop-blur-[2px]" />
-            </div>
-
-            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6 text-center">
-              <div className="max-w-2xl mx-auto flex flex-col items-center">
-                {/* Floating iOS Frosted Squircle App Icon with Liquid Splash Halo */}
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.72, y: 18 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  whileHover={{ scale: 1.07, y: -4 }}
-                  whileTap={{ scale: 0.94 }}
-                  transition={{ type: 'spring', stiffness: 340, damping: 22 }}
+            {/* 0.2 Fixed Floating Frosted Glass Pill Navbar */}
+            <div className="w-full px-3.5 sm:px-6 pt-2.5 sm:pt-3.5">
+              <header className="pointer-events-auto relative max-w-[780px] mx-auto rounded-full bg-white/88 backdrop-blur-2xl border border-black/[0.06] shadow-[0_10px_32px_-6px_rgba(14,30,55,0.12)] px-4 sm:px-5 h-12 sm:h-13 flex items-center justify-between gap-2">
+                <a
+                  href="#top"
                   onClick={(e) => {
-                    e.stopPropagation();
-                    openStorePage();
+                    e.preventDefault();
+                    setMobileMenuOpen(false);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="relative cursor-pointer group"
+                  className="flex items-center gap-2 shrink-0"
                 >
-                  {/* Animated Gaussian Splash Halo directly behind Icon */}
-                  <motion.div
-                    animate={{
-                      scale: [1, 1.18, 1],
-                      rotate: [0, 180, 360]
+                  <img
+                    src={LOGO_URL}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                        e.currentTarget.src = LOGO_FALLBACK_URL;
+                      }
                     }}
-                    transition={{
-                      duration: 10,
-                      repeat: Infinity,
-                      ease: 'linear'
-                    }}
-                    className="absolute -inset-3 rounded-[28px] bg-gradient-to-tr from-[#007AFF]/50 via-[#32ADE6]/45 to-[#5856D6]/45 blur-xl opacity-80 group-hover:opacity-100 transition-opacity"
+                    alt="工小湖"
+                    referrerPolicy="no-referrer"
+                    className="w-6 h-6 rounded-md border border-black/[0.08] bg-white p-0.5 object-contain shrink-0"
                   />
-                  <div className="relative w-18 h-18 sm:w-22 sm:h-22 rounded-[22px] sm:rounded-[26px] bg-white/85 backdrop-blur-2xl border border-white/90 shadow-[0_20px_50px_-10px_rgba(0,113,227,0.32)] p-2 flex items-center justify-center">
-                    <img
-                      src={LOGO_URL}
-                      onError={(e) => {
-                        if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
-                          e.currentTarget.src = LOGO_FALLBACK_URL;
-                        }
-                      }}
-                      alt="工小湖"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain rounded-[16px] sm:rounded-[18px]"
-                    />
-                  </div>
-                </motion.div>
+                  <span className="text-[16px] font-extrabold tracking-tight text-[#0F1014] whitespace-nowrap">
+                    工小湖
+                  </span>
+                </a>
 
-                {/* Pure iOS Editorial Headline */}
-                <motion.h1
-                  initial={{ opacity: 0, y: 18, filter: 'blur(8px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
-                  className="mt-6 text-[30px] sm:text-[48px] md:text-[56px] font-bold tracking-tight text-[#1D1D1F] leading-[1.1]"
-                >
-                  一个工小湖，装下所有繁杂。
-                </motion.h1>
-
-                <motion.p
-                  initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.12 }}
-                  className="mt-3.5 text-[14.5px] sm:text-[17px] text-[#515154] leading-relaxed max-w-xl mx-auto font-normal"
-                >
-                  贯通高校校园教务、雨课堂与头歌（EduCoder）。课表绩点、考程日历、快速进班与 8,930 门名校实训一屏统揽，促进教育公平。
-                </motion.p>
-
-                {/* Frosted Glass Action Bar */}
-                <motion.div
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.18 }}
-                  onClick={(e) => e.stopPropagation()}
-                  className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
-                >
-                  <motion.button
+                <nav className="hidden md:flex items-center gap-6 text-[13.5px] font-medium text-[#14161A]/85">
+                  <button
                     type="button"
-                    whileHover={{ scale: 1.03, y: -1 }}
-                    whileTap={{ scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                    onClick={openStorePage}
-                    className="px-7 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[14.5px] sm:text-[15.5px] font-semibold shadow-[0_14px_30px_-8px_rgba(0,113,227,0.55)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={() => scrollToSection('section-craft-structure')}
+                    className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    获取
-                  </motion.button>
-                  <motion.a
-                    href={GITHUB_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    whileHover={{ scale: 1.03, y: -1 }}
-                    whileTap={{ scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                    className="px-5 py-2.5 rounded-full bg-white/70 hover:bg-white/90 backdrop-blur-xl text-[#1D1D1F] text-[14px] sm:text-[15px] font-semibold border border-white/90 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.08)] inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0"
+                    空间
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('section-educoder')}
+                    className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Star className="w-4 h-4 text-[#FF9500] fill-[#FF9500]" />
-                    <span>星标</span>
-                  </motion.a>
+                    头歌
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('section-yuketang')}
+                    className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    雨课堂
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('section-acknowledgement')}
+                    className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    生态
+                  </button>
                   <button
                     type="button"
                     onClick={openReleasesPage}
-                    className="text-[#0066CC] hover:underline text-[13.5px] sm:text-[14.5px] font-medium inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer px-1.5"
+                    className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <span>{latestVersion} 更新日志</span>
-                    <ChevronRight className="w-4 h-4" />
+                    日志
                   </button>
-                </motion.div>
+                </nav>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={openStorePage}
+                    className="px-4 py-1.5 rounded-full bg-[#0C0C0E] hover:bg-[#232429] active:scale-95 text-white text-[12.5px] sm:text-[13px] font-semibold transition-all whitespace-nowrap cursor-pointer"
+                  >
+                    免费使用工小湖
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen((v) => !v)}
+                    className="md:hidden w-8 h-8 rounded-full hover:bg-black/[0.05] flex items-center justify-center text-[#111215] transition-colors cursor-pointer"
+                    aria-label="菜单"
+                  >
+                    {mobileMenuOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
+                  </button>
+                </div>
+              </header>
+
+              {/* Mobile Floating Dropdown Pill Menu */}
+              {mobileMenuOpen && (
+                <div className="pointer-events-auto md:hidden mt-2 max-w-[780px] mx-auto rounded-[22px] bg-white/95 backdrop-blur-2xl border border-black/[0.08] shadow-xl p-3 grid grid-cols-2 gap-2 text-[13.5px] font-semibold text-[#141416]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      scrollToSection('section-craft-structure');
+                    }}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
+                  >
+                    学习空间
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      scrollToSection('section-educoder');
+                    }}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
+                  >
+                    头歌实训
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      scrollToSection('section-yuketang');
+                    }}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
+                  >
+                    雨课堂与教务
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      scrollToSection('section-acknowledgement');
+                    }}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
+                  >
+                    生态致谢
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openReleasesPage();
+                    }}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer col-span-2"
+                  >
+                    更新日志
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 1. CRAFT.DO SKY-BLUE HERO STAGE */}
+          <div className="w-full px-2.5 sm:px-5 md:px-7 pt-12 sm:pt-14">
+            <section className="relative w-full max-w-[1240px] mx-auto rounded-[24px] sm:rounded-[36px] overflow-hidden bg-gradient-to-b from-[#79C2F3] via-[#B3DDF9] to-[#EBF5FD] border border-black/[0.06] shadow-[0_18px_50px_-15px_rgba(16,38,68,0.1)] pt-16 sm:pt-22 px-3.5 sm:px-8 md:px-12">
+              {/* Soft Ambient Light Diffuser */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden"
+              >
+                <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-[320px] rounded-full bg-white/35 blur-[90px]" />
               </div>
 
-              {/* Translucent iOS Frosted Glass Panorama Dock (Zero Boxy AI Card Clutter) */}
-              <motion.div
-                id="section-academic"
-                initial={{ opacity: 0, y: 20, filter: 'blur(6px)' }}
-                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1], delay: 0.24 }}
-                onClick={(e) => e.stopPropagation()}
-                className="mt-10 sm:mt-14 max-w-[880px] mx-auto rounded-[24px] sm:rounded-[28px] bg-white/60 backdrop-blur-2xl border border-white/85 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.07)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] overflow-hidden text-left"
+              {/* EDITORIAL SERIF HEADLINE & SINGLE CLEAN PILL BUTTON (Exact Craft.do Hero Structure) */}
+              <div className="relative z-20 pt-2 sm:pt-4 pb-8 sm:pb-11 text-center max-w-2xl mx-auto">
+                <h1 className="font-craft-serif text-[32px] sm:text-[52px] md:text-[64px] font-medium text-[#0E1014] tracking-[-0.02em] leading-[1.15]">
+                  属于你的教务、课堂与
+                  <br />
+                  实训空间
+                </h1>
+
+                <p className="mt-3.5 text-[14px] sm:text-[16px] text-[#1F3044]/90 leading-relaxed">
+                  一个工小湖，装下所有繁杂 · 促进教育公平
+                </p>
+
+                <div className="mt-6 sm:mt-7 flex items-center justify-center gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={openStorePage}
+                    className="h-11 sm:h-12 px-7 sm:px-8 rounded-full bg-white hover:bg-white/95 text-[#111215] text-[14.5px] sm:text-[15px] font-bold shadow-[0_12px_28px_-6px_rgba(14,38,68,0.18)] transition-transform active:scale-95 cursor-pointer whitespace-nowrap inline-flex items-center justify-center"
+                  >
+                    免费使用工小湖
+                  </button>
+                  <a
+                    href={GITHUB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub 仓库"
+                    title="GitHub 仓库"
+                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-white/70 shadow-[0_12px_28px_-6px_rgba(14,38,68,0.15)] flex items-center justify-center transition-transform active:scale-95 shrink-0"
+                  >
+                    <img
+                      src="https://cdn.simpleicons.org/github/181717"
+                      alt="GitHub"
+                      className="w-5 h-5 object-contain"
+                    />
+                  </a>
+                </div>
+              </div>
+
+              {/* BOTTOM RISING REAL PRODUCT SCREENSHOT STAGE (Clean Single-Line Window Bar) */}
+              <div className="relative z-20 max-w-[940px] mx-auto rounded-t-[20px] sm:rounded-t-[28px] bg-white/88 backdrop-blur-2xl border-x border-t border-white shadow-[0_-12px_40px_-10px_rgba(14,35,62,0.12)] p-3 sm:p-6 pb-0 sm:pb-0">
+                <div className="mb-3 sm:mb-4 px-1 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FF5F56]" />
+                    <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FFBD2E]" />
+                    <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#27C93F]" />
+                    <span className="ml-1.5 px-2.5 py-0.5 rounded-full bg-black/[0.05] text-[11.5px] sm:text-[12px] font-semibold text-[#1C1C1E] whitespace-nowrap">
+                      工小湖 {latestVersion}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={openReleasesPage}
+                    className="text-[12px] sm:text-[12.5px] font-semibold text-[#0066CC] hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <span>更新日志</span>
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-5 items-end">
+                  {[
+                    {
+                      title: '雨课堂快速进班',
+                      sub: '检测到开课自动提示，一键快速进班',
+                      src: '/blog-assets/02_home_live_class.png'
+                    },
+                    {
+                      title: '头歌抽屉式代码终端',
+                      sub: '上推写代码、下拉读指导书，云端评测',
+                      src: '/blog-assets/educoder_01_code_drawer.png'
+                    },
+                    {
+                      title: '百页课件丝滑预览',
+                      sub: '230 页讲义秒开，支持课件一键导出',
+                      src: '/blog-assets/05_slides_bgp_preview.png'
+                    }
+                  ].map((item, idx, arr) => (
+                    <div
+                      key={item.src}
+                      onClick={() =>
+                        setLightboxState({
+                          items: arr,
+                          index: idx
+                        })
+                      }
+                      className="group cursor-pointer rounded-t-[12px] sm:rounded-t-[20px] overflow-hidden border-x border-t border-black/[0.08] bg-[#F5F5F7] shadow-sm"
+                    >
+                      <img
+                        src={item.src}
+                        alt={item.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full aspect-[9/16.5] object-cover object-top group-hover:scale-[1.015] transition-transform duration-300"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* 1.5 CRAFT.DO 3-CARD PASTEL STRUCTURE SECTION (Exact match to Screenshot 1: 随心构建你的结构) */}
+          <section
+            id="section-craft-structure"
+            className="w-full max-w-[1140px] mx-auto px-4 sm:px-6 md:px-8 pt-14 sm:pt-20 pb-8 sm:pb-12"
+          >
+            <div className="text-center max-w-2xl mx-auto">
+              <h2 className="font-craft-serif text-[30px] sm:text-[44px] md:text-[52px] font-medium text-[#111215] tracking-tight leading-[1.16]">
+                随心构建你的
+                <br />
+                学习空间
+              </h2>
+              <p className="mt-3.5 text-[14px] sm:text-[15.5px] text-[#55565B] leading-relaxed">
+                选择任何适合你的方式：用教务空间管理日程，用课件与标签整理课堂，或用实训合集攻克编程关卡
+              </p>
+            </div>
+
+            <div className="mt-9 sm:mt-12 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-7">
+              {/* Card 1: 空间 (Soft Lavender Blue) */}
+              <div className="rounded-[26px] bg-gradient-to-b from-[#A9BCF0] via-[#BCCBF5] to-[#D4DFFA] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(30,45,90,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+                <div className="text-center pt-1">
+                  <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#14161D]">
+                    空间
+                  </h3>
+                  <p className="mt-1.5 text-[13px] text-[#353D54] leading-relaxed">
+                    在校园教务模式
+                    <br />
+                    与随堂课堂间切换
+                  </p>
+                </div>
+
+                <div className="relative mt-6 h-[225px] w-full">
+                  {/* Back Floating White Card */}
+                  <div className="w-[82%] rounded-t-2xl bg-white/95 shadow-md border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E]">
+                    <div className="flex items-center justify-between font-bold text-[12.5px]">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-4 h-4 rounded bg-[#141416] text-white inline-flex items-center justify-center text-[10px]">
+                          教
+                        </span>
+                        <span>个人教务空间</span>
+                      </span>
+                      <span className="text-[#8E8E93]">⌄</span>
+                    </div>
+                    <div className="mt-2.5 text-[10.5px] text-[#8E8E93] font-semibold">
+                      常用
+                    </div>
+                    <div className="mt-1 space-y-1 text-[#3A3A3C]">
+                      <div className="truncate">📅 本周学期课表</div>
+                      <div className="truncate">🎓 学分绩点与成绩单</div>
+                    </div>
+                  </div>
+
+                  {/* Front Overlapping White Card */}
+                  <div className="absolute right-0 bottom-0 w-[80%] rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(20,30,60,0.12)] border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E]">
+                    <div className="flex items-center justify-between font-bold text-[12.5px]">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-4 h-4 rounded bg-[#007AFF] text-white inline-flex items-center justify-center text-[10px]">
+                          雨
+                        </span>
+                        <span>雨课堂快速进班</span>
+                      </span>
+                      <span className="text-[#8E8E93]">⌄</span>
+                    </div>
+                    <div className="mt-2.5 text-[10.5px] text-[#8E8E93] font-semibold">
+                      进行中
+                    </div>
+                    <div className="mt-1 space-y-1.5 text-[#3A3A3C]">
+                      <div className="truncate">⚡ 开课自动感知直达</div>
+                      <div className="truncate">📑 230页讲义秒开导出</div>
+                      <div className="truncate">🕒 超时补交与草稿防丢</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 2: 课件 & 标签 (Sky Cloud Blue) */}
+              <div className="rounded-[26px] bg-gradient-to-b from-[#78C0F1] via-[#9AD2F7] to-[#CBE7FC] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,60,100,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+                <div className="text-center pt-1">
+                  <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#102030]">
+                    课件 &amp; 习题
+                  </h3>
+                  <p className="mt-1.5 text-[13px] text-[#26415C] leading-relaxed">
+                    独立分栏结构
+                    <br />
+                    清晰课堂层级
+                  </p>
+                </div>
+
+                <div className="relative mt-6 h-[225px] w-full flex items-end justify-center">
+                  {/* Left Tilted White Card */}
+                  <div className="w-[58%] h-[185px] -rotate-6 translate-x-2 rounded-2xl bg-white shadow-lg border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E]">
+                    <div className="text-[11px] font-semibold text-[#8E8E93]">
+                      课堂目录
+                    </div>
+                    <div className="mt-2 space-y-1.5 text-[#3A3A3C]">
+                      <div>› 📁 计算机网络 BGP</div>
+                      <div>› 📁 软件工程导论</div>
+                      <div>› 💡 随堂参考解析</div>
+                      <div>› 🔄 历史错题重练</div>
+                    </div>
+                  </div>
+
+                  {/* Right Tilted White Card */}
+                  <div className="w-[54%] h-[165px] rotate-6 -translate-x-2 mb-3 rounded-2xl bg-white shadow-xl border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E]">
+                    <div className="text-[11px] font-semibold text-[#8E8E93]">
+                      参考模式
+                    </div>
+                    <div className="mt-2 space-y-1.5 text-[#3A3A3C] font-medium">
+                      <div># 快速进班</div>
+                      <div># 深度随堂参考</div>
+                      <div># 轻量弹窗作答</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 3: 实训合集 (Soft Mint Green) */}
+              <div className="rounded-[26px] bg-gradient-to-b from-[#CBEEDD] via-[#D8F3E6] to-[#EAF9F1] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,75,50,0.1)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+                <div className="text-center pt-1">
+                  <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#12261C]">
+                    实训合集
+                  </h3>
+                  <p className="mt-1.5 text-[13px] text-[#2F5241] leading-relaxed">
+                    用于头歌关卡追踪
+                    <br />
+                    和自动通关评测
+                  </p>
+                </div>
+
+                <div className="relative mt-6 h-[225px] w-full">
+                  <div className="w-full h-full rounded-t-2xl bg-white shadow-md border border-black/[0.06] p-3.5 text-[11.5px] text-[#1C1C1E]">
+                    <div className="flex items-center justify-between text-[10.5px] text-[#8E8E93] border-b border-black/[0.06] pb-1.5">
+                      <span># &nbsp; Aa 实训关卡</span>
+                      <span>状态</span>
+                    </div>
+                    <div className="mt-2">
+                      <span className="px-2 py-0.5 rounded bg-[#FDE68A]/70 text-[#92400E] text-[10.5px] font-bold">
+                        8,930 门实训
+                      </span>
+                    </div>
+                    <div className="mt-2 divide-y divide-black/[0.05] text-[#3A3A3C]">
+                      {[
+                        { id: 1, name: '北大《软件工程》实训', status: '云端同步' },
+                        { id: 2, name: 'DeepSeek R1 容器实战', status: '沙箱评测' },
+                        { id: 3, name: 'AI + X 跨学科算法闯关', status: '自动参考' },
+                        { id: 4, name: '抽屉式代码终端调试', status: '一键通关' }
+                      ].map((row) => (
+                        <div
+                          key={row.id}
+                          className="py-1.5 flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate">
+                            <span className="text-[#8E8E93] mr-2">{row.id}</span>
+                            {row.name}
+                          </span>
+                          <span className="text-[#6E6E73] shrink-0 text-[11px]">
+                            {row.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* CRAFT.DO VERTICAL AUTO-SCROLLING AUTHENTIC REVIEWS WALL (CSS selector 3) */}
+            <div className="mt-14 sm:mt-20 max-w-[1080px] mx-auto px-1 sm:px-3">
+              <style>{`
+                @keyframes gongxiaohuVerticalScrollUp {
+                  0% { transform: translateY(0); }
+                  100% { transform: translateY(-50%); }
+                }
+                @keyframes gongxiaohuVerticalScrollDown {
+                  0% { transform: translateY(-50%); }
+                  100% { transform: translateY(0); }
+                }
+                .animate-reviews-up {
+                  animation: gongxiaohuVerticalScrollUp 34s linear infinite;
+                }
+                .animate-reviews-down {
+                  animation: gongxiaohuVerticalScrollDown 38s linear infinite;
+                }
+                .animate-reviews-up-slow {
+                  animation: gongxiaohuVerticalScrollUp 42s linear infinite;
+                }
+                .reviews-column:hover .animate-reviews-up,
+                .reviews-column:hover .animate-reviews-down,
+                .reviews-column:hover .animate-reviews-up-slow {
+                  animation-play-state: paused;
+                }
+              `}</style>
+
+              <div className="text-center max-w-xl mx-auto mb-7 sm:mb-10">
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-black/[0.07] shadow-2xs text-[12px] sm:text-[12.5px] font-semibold text-[#141416] whitespace-nowrap">
+                  <span className="text-[#FF9500] tracking-tight">★★★★★</span>
+                  <span>4.9 · 高校学子真实评价</span>
+                </div>
+                <h3 className="mt-3 font-craft-serif text-[25px] sm:text-[38px] font-medium text-[#111215] tracking-tight leading-[1.2]">
+                  深受各专业同学信赖的校园效率搭档
+                </h3>
+              </div>
+
+              {/* Vertical Auto-Scrolling Multi-Column Stream with Top/Bottom Fade Mask */}
+              <div
+                className="relative h-[420px] sm:h-[480px] overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"
+                style={{
+                  WebkitMaskImage:
+                    'linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%)',
+                  maskImage:
+                    'linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%)'
+                }}
               >
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('section-yuketang')}
-                  className="px-5 py-4 sm:py-5 hover:bg-white/50 transition-colors text-left cursor-pointer group"
-                >
-                  <div className="text-[15px] sm:text-[16px] font-bold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors">
-                    全校智慧教务
+                {/* Column 1: Smooth Vertical Scroll Up */}
+                <div className="reviews-column overflow-hidden">
+                  <div className="animate-reviews-up flex flex-col gap-4 pb-4">
+                    {[
+                      {
+                        name: '陈子轩',
+                        role: '计算机科学与技术 · 23 级',
+                        tag: '头歌实训',
+                        avatar:
+                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '以前没带电脑去图书馆根本没法做头歌实验，现在手机上直接拉开抽屉式终端就能写代码跑评测，参考思路非常清晰！'
+                      },
+                      {
+                        name: '林语嫣',
+                        role: '软件工程 · 24 级',
+                        tag: '雨课堂快速进班',
+                        avatar:
+                          'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '早八进教室再也不用慌张找二维码了，打开工小湖自动感知正在上课的班级，一键快速进班，230 页课件滑动丝滑不卡顿。'
+                      },
+                      {
+                        name: '张明远',
+                        role: '人工智能 · 22 级',
+                        tag: '教务与成绩',
+                        avatar:
+                          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '学校教务系统经常崩，工小湖的离线课表秒开太稳了。平时分、卷面分和绩点换算清清楚楚，期末查分全班都在用。'
+                      },
+                      {
+                        name: '周思琪',
+                        role: '数据科学与大数据 · 23 级',
+                        tag: '随堂参考',
+                        avatar:
+                          'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '雨课堂限时答题的时候有深度和快速两种参考模式，还能把历史错题整理出来反复重练，期末复习效率翻倍。'
+                      }
+                    ]
+                      .concat([
+                        {
+                          name: '陈子轩',
+                          role: '计算机科学与技术 · 23 级',
+                          tag: '头歌实训',
+                          avatar:
+                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '以前没带电脑去图书馆根本没法做头歌实验，现在手机上直接拉开抽屉式终端就能写代码跑评测，参考思路非常清晰！'
+                        },
+                        {
+                          name: '林语嫣',
+                          role: '软件工程 · 24 级',
+                          tag: '雨课堂快速进班',
+                          avatar:
+                            'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '早八进教室再也不用慌张找二维码了，打开工小湖自动感知正在上课的班级，一键快速进班，230 页课件滑动丝滑不卡顿。'
+                        },
+                        {
+                          name: '张明远',
+                          role: '人工智能 · 22 级',
+                          tag: '教务与成绩',
+                          avatar:
+                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '学校教务系统经常崩，工小湖的离线课表秒开太稳了。平时分、卷面分和绩点换算清清楚楚，期末查分全班都在用。'
+                        },
+                        {
+                          name: '周思琪',
+                          role: '数据科学与大数据 · 23 级',
+                          tag: '随堂参考',
+                          avatar:
+                            'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '雨课堂限时答题的时候有深度和快速两种参考模式，还能把历史错题整理出来反复重练，期末复习效率翻倍。'
+                        }
+                      ])
+                      .map((item, i) => (
+                        <div
+                          key={`${item.name}-${i}`}
+                          className="rounded-[22px] bg-white border border-black/[0.06] shadow-[0_8px_24px_-8px_rgba(16,24,40,0.08)] p-5 flex flex-col justify-between gap-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={item.avatar}
+                                alt={item.name}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 rounded-full object-cover border border-black/[0.08] shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-[14px] font-bold text-[#141416] truncate">
+                                  {item.name}
+                                </div>
+                                <div className="text-[11.5px] text-[#6E6E73] truncate">
+                                  {item.role}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#F4F2ED] text-[#3A3A3C] text-[11px] font-semibold shrink-0">
+                              {item.tag}
+                            </span>
+                          </div>
+                          <p className="text-[13.5px] text-[#2C2C2E] leading-relaxed">
+                            “{item.quote}”
+                          </p>
+                          <div className="flex items-center justify-between text-[11.5px] text-[#8E8E93]">
+                            <span className="text-[#FF9500] tracking-tight">★★★★★</span>
+                            <span>实名认证校友</span>
+                          </div>
+                        </div>
+                      ))}
                   </div>
-                  <p className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
-                    课表离线排版、成绩 GPA 核算、考程日历同步与专注自习。
-                  </p>
-                </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('section-yuketang')}
-                  className="px-5 py-4 sm:py-5 hover:bg-white/50 transition-colors text-left cursor-pointer group"
-                >
-                  <div className="text-[15px] sm:text-[16px] font-bold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors">
-                    雨课堂快速进班
+                {/* Column 2: Smooth Vertical Scroll Down (Visible on sm+) */}
+                <div className="reviews-column hidden sm:block overflow-hidden">
+                  <div className="animate-reviews-down flex flex-col gap-4 pb-4">
+                    {[
+                      {
+                        name: '王昊然',
+                        role: '网络空间安全 · 23 级',
+                        tag: '一键通关',
+                        avatar:
+                          'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '头歌 8,930 门实训课程都能直接在手机里同步，遇到卡壳的关卡看一眼自动审题思路参考，长按还能自动评测通关，神器！'
+                      },
+                      {
+                        name: '刘嘉欣',
+                        role: '电子信息工程 · 24 级',
+                        tag: '课件导出',
+                        avatar:
+                          'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '老师上课讲完的 PPT 讲义可以一键导出保存到本地，再也不用一页页截图了，界面干净纯粹，没有任何广告。'
+                      },
+                      {
+                        name: '赵宇航',
+                        role: '通信工程 · 22 级',
+                        tag: '多端同步',
+                        avatar:
+                          'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '微信小程序免安装即开即用，iOS TestFlight 原生端动效更是丝滑，真正把教务、雨课堂和头歌三个平台合三为一了。'
+                      },
+                      {
+                        name: '孙悦然',
+                        role: '自动化学院 · 23 级',
+                        tag: '超时补交',
+                        avatar:
+                          'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '上次实验报告差点错过截止时间，多亏工小湖的草稿自动保存与超时补交通道，帮我挽回了平时分！'
+                      }
+                    ]
+                      .concat([
+                        {
+                          name: '王昊然',
+                          role: '网络空间安全 · 23 级',
+                          tag: '一键通关',
+                          avatar:
+                            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '头歌 8,930 门实训课程都能直接在手机里同步，遇到卡壳的关卡看一眼自动审题思路参考，长按还能自动评测通关，神器！'
+                        },
+                        {
+                          name: '刘嘉欣',
+                          role: '电子信息工程 · 24 级',
+                          tag: '课件导出',
+                          avatar:
+                            'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '老师上课讲完的 PPT 讲义可以一键导出保存到本地，再也不用一页页截图了，界面干净纯粹，没有任何广告。'
+                        },
+                        {
+                          name: '赵宇航',
+                          role: '通信工程 · 22 级',
+                          tag: '多端同步',
+                          avatar:
+                            'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '微信小程序免安装即开即用，iOS TestFlight 原生端动效更是丝滑，真正把教务、雨课堂和头歌三个平台合三为一了。'
+                        },
+                        {
+                          name: '孙悦然',
+                          role: '自动化学院 · 23 级',
+                          tag: '超时补交',
+                          avatar:
+                            'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '上次实验报告差点错过截止时间，多亏工小湖的草稿自动保存与超时补交通道，帮我挽回了平时分！'
+                        }
+                      ])
+                      .map((item, i) => (
+                        <div
+                          key={`${item.name}-${i}`}
+                          className="rounded-[22px] bg-white border border-black/[0.06] shadow-[0_8px_24px_-8px_rgba(16,24,40,0.08)] p-5 flex flex-col justify-between gap-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={item.avatar}
+                                alt={item.name}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 rounded-full object-cover border border-black/[0.08] shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-[14px] font-bold text-[#141416] truncate">
+                                  {item.name}
+                                </div>
+                                <div className="text-[11.5px] text-[#6E6E73] truncate">
+                                  {item.role}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#F4F2ED] text-[#3A3A3C] text-[11px] font-semibold shrink-0">
+                              {item.tag}
+                            </span>
+                          </div>
+                          <p className="text-[13.5px] text-[#2C2C2E] leading-relaxed">
+                            “{item.quote}”
+                          </p>
+                          <div className="flex items-center justify-between text-[11.5px] text-[#8E8E93]">
+                            <span className="text-[#FF9500] tracking-tight">★★★★★</span>
+                            <span>实名认证校友</span>
+                          </div>
+                        </div>
+                      ))}
                   </div>
-                  <p className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
-                    开课自动感知快速进班，230 页讲义秒开导出与超时补交。
-                  </p>
-                </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('section-educoder')}
-                  className="px-5 py-4 sm:py-5 hover:bg-white/50 transition-colors text-left cursor-pointer group"
-                >
-                  <div className="text-[15px] sm:text-[16px] font-bold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors">
-                    头歌实训 · 教育公平
+                {/* Column 3: Smooth Vertical Scroll Up Slow (Visible on lg+) */}
+                <div className="reviews-column hidden lg:block overflow-hidden">
+                  <div className="animate-reviews-up-slow flex flex-col gap-4 pb-4">
+                    {[
+                      {
+                        name: '郑博文',
+                        role: '信息安全 · 22 级',
+                        tag: '端侧隐私',
+                        avatar:
+                          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '最让我放心的是端侧沙盒机制，教务密码和个人课表都加密存储在本地，还支持多账号隔离切换，安全感拉满。'
+                      },
+                      {
+                        name: '许清妍',
+                        role: '数字媒体技术 · 24 级',
+                        tag: '设计美学',
+                        avatar:
+                          'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '很难想象校园工具能做得像原生 iOS 应用一样精致，没有乱七八糟的弹窗，每个细节都打磨得极其顺手。'
+                      },
+                      {
+                        name: '何俊杰',
+                        role: '物联网工程 · 23 级',
+                        tag: '容器实训',
+                        avatar:
+                          'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '连 Linux 容器和数据库实训都能在手机端直接连接云端环境评测，文件树切换和代码高亮体验满分。'
+                      },
+                      {
+                        name: '唐婉婷',
+                        role: '智能科学与技术 · 24 级',
+                        tag: '空教室查询',
+                        avatar:
+                          'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=160&q=80',
+                        quote:
+                          '下课后想找自习室，点开教务空间就能按教学楼查空教室和考试周倒计时，已经安利给整个寝室了！'
+                      }
+                    ]
+                      .concat([
+                        {
+                          name: '郑博文',
+                          role: '信息安全 · 22 级',
+                          tag: '端侧隐私',
+                          avatar:
+                            'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '最让我放心的是端侧沙盒机制，教务密码和个人课表都加密存储在本地，还支持多账号隔离切换，安全感拉满。'
+                        },
+                        {
+                          name: '许清妍',
+                          role: '数字媒体技术 · 24 级',
+                          tag: '设计美学',
+                          avatar:
+                            'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '很难想象校园工具能做得像原生 iOS 应用一样精致，没有乱七八糟的弹窗，每个细节都打磨得极其顺手。'
+                        },
+                        {
+                          name: '何俊杰',
+                          role: '物联网工程 · 23 级',
+                          tag: '容器实训',
+                          avatar:
+                            'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '连 Linux 容器和数据库实训都能在手机端直接连接云端环境评测，文件树切换和代码高亮体验满分。'
+                        },
+                        {
+                          name: '唐婉婷',
+                          role: '智能科学与技术 · 24 级',
+                          tag: '空教室查询',
+                          avatar:
+                            'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=160&q=80',
+                          quote:
+                            '下课后想找自习室，点开教务空间就能按教学楼查空教室和考试周倒计时，已经安利给整个寝室了！'
+                        }
+                      ])
+                      .map((item, i) => (
+                        <div
+                          key={`${item.name}-${i}`}
+                          className="rounded-[22px] bg-white border border-black/[0.06] shadow-[0_8px_24px_-8px_rgba(16,24,40,0.08)] p-5 flex flex-col justify-between gap-3.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={item.avatar}
+                                alt={item.name}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 rounded-full object-cover border border-black/[0.08] shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-[14px] font-bold text-[#141416] truncate">
+                                  {item.name}
+                                </div>
+                                <div className="text-[11.5px] text-[#6E6E73] truncate">
+                                  {item.role}
+                                </div>
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#F4F2ED] text-[#3A3A3C] text-[11px] font-semibold shrink-0">
+                              {item.tag}
+                            </span>
+                          </div>
+                          <p className="text-[13.5px] text-[#2C2C2E] leading-relaxed">
+                            “{item.quote}”
+                          </p>
+                          <div className="flex items-center justify-between text-[11.5px] text-[#8E8E93]">
+                            <span className="text-[#FF9500] tracking-tight">★★★★★</span>
+                            <span>实名认证校友</span>
+                          </div>
+                        </div>
+                      ))}
                   </div>
-                  <p className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
-                    抽屉代码终端随时刷 8,930 门北大、清华、国防科大开源实训。
-                  </p>
-                </button>
-              </motion.div>
+                </div>
+              </div>
             </div>
           </section>
 
-          {/* 2. 头歌（EduCoder）移动端实训 — Gaussian Ambient Splash + Swipeable Gallery */}
-          <section
-            id="section-educoder"
-            className="relative w-full overflow-hidden bg-white py-10 sm:py-16 border-b border-black/[0.05]"
-          >
-            {/* Ambient Gaussian Color Splash behind EduCoder Gallery */}
-            <motion.div
-              aria-hidden="true"
-              animate={{
-                x: ['-10%', '12%', '-10%'],
-                scale: [1, 1.18, 1]
-              }}
-              transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
-              className="pointer-events-none absolute top-12 right-[8%] w-[260px] h-[260px] sm:w-[380px] sm:h-[380px] rounded-full bg-gradient-to-tr from-[#007AFF]/15 via-[#32ADE6]/15 to-[#5856D6]/15 blur-[90px]"
-            />
-
-            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-                className="flex items-end justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <h2 className="text-[21px] sm:text-[28px] font-bold tracking-tight text-[#1D1D1F]">
-                    头歌（EduCoder）移动端实训
-                  </h2>
-                  <p className="mt-1 text-[13px] sm:text-[14.5px] text-[#86868B] truncate">
-                    抽屉式代码终端 · 8,930 门名校实训 · 促进教育公平
-                  </p>
+          {/* 2. 头歌（EduCoder）移动端实训 (CSS selector 1 — with official EduCoder Logo) */}
+          <div className="w-full px-2.5 sm:px-5 md:px-7 pt-4 sm:pt-6">
+            <section
+              id="section-educoder"
+              className="w-full max-w-[1240px] mx-auto rounded-[24px] sm:rounded-[34px] bg-white border border-black/[0.06] py-7 sm:py-11 px-4 sm:px-8 md:px-10"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-white border border-black/[0.08] shadow-2xs p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+                    <img
+                      src={EDUCODER_LOGO_URL}
+                      alt="头歌 EduCoder"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-craft-serif text-[21px] sm:text-[32px] font-medium tracking-tight text-[#111215] truncate">
+                      头歌（EduCoder）移动端实训
+                    </h2>
+                    <p className="mt-0.5 text-[12.5px] sm:text-[14.5px] text-[#5E5E63] truncate">
+                      抽屉式代码终端 · 8,930 门名校实训 · 自动参考与一键通关
+                    </p>
+                  </div>
                 </div>
-              </motion.div>
+              </div>
 
               <div
                 ref={educoderScrollRef}
@@ -2308,23 +2824,13 @@ function AppContent() {
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto overscroll-x-contain pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain pt-1 pb-2 pr-6 sm:pr-16 no-scrollbar select-none ${
                   isDragging ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
               >
                 {EDUCODER_GALLERY.map((shot, idx) => (
-                  <motion.div
+                  <div
                     key={shot.id}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-20px' }}
-                    whileHover={{ y: -7, scale: 1.02 }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 320,
-                      damping: 24,
-                      delay: idx * 0.05
-                    }}
                     onClick={() => {
                       if (dragDistance < 8) {
                         setLightboxState({
@@ -2333,9 +2839,9 @@ function AppContent() {
                         });
                       }
                     }}
-                    className="shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
+                    className="shrink-0 w-[196px] sm:w-[236px] md:w-[248px] flex flex-col cursor-pointer group"
                   >
-                    <div className="relative rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
+                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-md transition-shadow">
                       <img
                         src={shot.src}
                         alt={shot.title}
@@ -2345,52 +2851,59 @@ function AppContent() {
                       />
                     </div>
                     <div className="mt-2.5 px-0.5">
-                      <div className="text-[13px] sm:text-[14px] font-semibold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors truncate">
+                      <div className="text-[14px] font-bold text-[#141416] group-hover:text-[#0066CC] transition-colors">
                         {shot.title}
                       </div>
-                      <div className="text-[11.5px] sm:text-[12.5px] text-[#86868B] line-clamp-1 mt-0.5">
+                      <div className="text-[12px] text-[#6E6E73] leading-relaxed mt-0.5">
                         {shot.sub}
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
 
-          {/* 3. 雨课堂与智慧教务 — Gaussian Ambient Splash + Swipeable Gallery */}
-          <section
-            id="section-yuketang"
-            className="relative w-full overflow-hidden bg-[#F5F5F7] py-10 sm:py-16 border-b border-black/[0.05]"
-          >
-            {/* Ambient Gaussian Color Splash behind Yuketang Gallery */}
-            <motion.div
-              aria-hidden="true"
-              animate={{
-                x: ['10%', '-12%', '10%'],
-                scale: [1.05, 1.22, 1.05]
-              }}
-              transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
-              className="pointer-events-none absolute top-16 left-[10%] w-[260px] h-[260px] sm:w-[380px] sm:h-[380px] rounded-full bg-gradient-to-tr from-[#5856D6]/15 via-[#007AFF]/15 to-[#32ADE6]/15 blur-[95px]"
-            />
-
-            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-                className="flex items-end justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <h2 className="text-[21px] sm:text-[28px] font-bold tracking-tight text-[#1D1D1F]">
-                    雨课堂与学校校园教务
-                  </h2>
-                  <p className="mt-1 text-[13px] sm:text-[14.5px] text-[#86868B] truncate">
-                    快速进班 · 百页课件秒开 · 教务课表成绩与超时补交
-                  </p>
+          {/* 3. 雨课堂与学校校园教务 (CSS selector 2 — with official Yuketang & Campus Logos) */}
+          <div className="w-full px-2.5 sm:px-5 md:px-7 pt-4 sm:pt-6">
+            <section
+              id="section-yuketang"
+              className="w-full max-w-[1240px] mx-auto rounded-[24px] sm:rounded-[34px] bg-white border border-black/[0.06] py-7 sm:py-11 px-4 sm:px-8 md:px-10"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="flex items-center -space-x-2 shrink-0">
+                    <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-white border border-black/[0.08] shadow-2xs p-1.5 flex items-center justify-center relative z-10 overflow-hidden">
+                      <img
+                        src={YUKETANG_LOGO_URL}
+                        alt="雨课堂"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-white border border-black/[0.08] shadow-2xs p-1.5 flex items-center justify-center overflow-hidden">
+                      <img
+                        src={LOGO_URL}
+                        onError={(e) => {
+                          if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
+                            e.currentTarget.src = LOGO_FALLBACK_URL;
+                          }
+                        }}
+                        alt="校园教务"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-craft-serif text-[21px] sm:text-[32px] font-medium tracking-tight text-[#111215] truncate">
+                      雨课堂与学校校园教务
+                    </h2>
+                    <p className="mt-0.5 text-[12.5px] sm:text-[14.5px] text-[#5E5E63] truncate">
+                      快速进班 · 百页课件秒开 · 教务课表成绩与超时补交
+                    </p>
+                  </div>
                 </div>
-              </motion.div>
+              </div>
 
               <div
                 ref={yuketangScrollRef}
@@ -2403,23 +2916,13 @@ function AppContent() {
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto overscroll-x-contain pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain pt-1 pb-2 pr-6 sm:pr-16 no-scrollbar select-none ${
                   isDragging ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
               >
                 {YUKETANG_GALLERY.map((shot, idx) => (
-                  <motion.div
+                  <div
                     key={shot.id}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-20px' }}
-                    whileHover={{ y: -7, scale: 1.02 }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 320,
-                      damping: 24,
-                      delay: idx * 0.05
-                    }}
                     onClick={() => {
                       if (dragDistance < 8) {
                         setLightboxState({
@@ -2428,9 +2931,9 @@ function AppContent() {
                         });
                       }
                     }}
-                    className="shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
+                    className="shrink-0 w-[196px] sm:w-[236px] md:w-[248px] flex flex-col cursor-pointer group"
                   >
-                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-white border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
+                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-md transition-shadow">
                       <img
                         src={shot.src}
                         alt={shot.title}
@@ -2440,140 +2943,147 @@ function AppContent() {
                       />
                     </div>
                     <div className="mt-2.5 px-0.5">
-                      <div className="text-[13px] sm:text-[14px] font-semibold text-[#1D1D1F] group-hover:text-[#0071E3] transition-colors truncate">
+                      <div className="text-[14px] font-bold text-[#141416] group-hover:text-[#0066CC] transition-colors">
                         {shot.title}
                       </div>
-                      <div className="text-[11.5px] sm:text-[12.5px] text-[#86868B] line-clamp-1 mt-0.5">
+                      <div className="text-[12px] text-[#6E6E73] leading-relaxed mt-0.5">
                         {shot.sub}
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
 
-          {/* 4. 生态致谢与支持平台 (Frosted Glass over Ambient Gaussian Splash) */}
-          <section
-            id="section-acknowledgement"
-            className="relative w-full overflow-hidden bg-white py-10 sm:py-16 border-b border-black/[0.05]"
-          >
-            {/* Ambient Gaussian Splash behind Acknowledgement Cards */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto w-[480px] h-[220px] max-w-full rounded-full bg-gradient-to-r from-[#007AFF]/12 via-[#32ADE6]/12 to-[#FF9500]/10 blur-[90px]"
-            />
+          {/* 4. 生态致谢与支持平台 */}
+          <div className="w-full px-2.5 sm:px-5 md:px-7 pt-4 sm:pt-6">
+            <section
+              id="section-acknowledgement"
+              className="w-full max-w-[1240px] mx-auto rounded-[24px] sm:rounded-[34px] bg-white border border-black/[0.06] py-7 sm:py-10 px-4 sm:px-8 md:px-10"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-craft-serif text-[22px] sm:text-[28px] font-medium tracking-tight text-[#111215]">
+                  生态致谢
+                </h2>
+              </div>
 
-            <div className="relative max-w-[1040px] mx-auto px-4 sm:px-6">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-                className="flex flex-col sm:flex-row sm:items-end justify-between gap-2"
-              >
-                <div>
-                  <h2 className="text-[20px] sm:text-[26px] font-bold tracking-tight text-[#1D1D1F]">
-                    生态致谢与支持平台
-                  </h2>
-                  <p className="mt-1 text-[13px] sm:text-[14.5px] text-[#86868B]">
-                    致敬高校智慧教学与开源实训平台团队，携手构建无门槛的校园数字化学习体验
-                  </p>
-                </div>
-                <a
-                  href={GITHUB_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0066CC] hover:underline shrink-0"
-                >
-                  <Star className="w-3.5 h-3.5 text-[#FF9500] fill-[#FF9500]" />
-                  <span>在 GitHub 点亮星标支持</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </a>
-              </motion.div>
-
-              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
-                {ECOSYSTEM_PLATFORMS.map((platform, idx) => (
-                  <motion.a
+              <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {ECOSYSTEM_PLATFORMS.map((platform) => (
+                  <a
                     key={platform.id}
                     href={platform.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    initial={{ opacity: 0, y: 20, scale: 0.97 }}
-                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: true, margin: '-30px' }}
-                    whileHover={{ y: -5, scale: 1.01 }}
-                    whileTap={{ scale: 0.985 }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 320,
-                      damping: 24,
-                      delay: idx * 0.08
-                    }}
-                    className="group rounded-[22px] bg-[#F5F5F7]/80 hover:bg-[#EFEFF4]/95 backdrop-blur-xl p-4 sm:p-5 border border-black/[0.05] hover:shadow-[0_16px_32px_-12px_rgba(0,0,0,0.09)] transition-all flex flex-col justify-between gap-3"
+                    className="group rounded-[20px] bg-[#F6F5F1] hover:bg-[#ECEAE3] p-4 sm:p-5 border border-black/[0.05] transition-colors flex items-center justify-between gap-3"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-white border border-black/[0.08] shadow-2xs flex items-center justify-center shrink-0 p-1.5 overflow-hidden group-hover:scale-105 transition-transform">
-                            {platform.icon ? (
-                              <img
-                                src={platform.icon}
-                                alt={platform.name}
-                                className="w-full h-full object-contain"
-                              />
-                            ) : (
-                              <img
-                                src={LOGO_URL}
-                                alt={platform.name}
-                                className="w-full h-full object-contain"
-                              />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-[15px] font-bold text-[#1D1D1F] truncate flex items-center gap-1">
-                              <span>{platform.name}</span>
-                            </div>
-                            <div className="text-[11.5px] text-[#86868B] truncate">
-                              {platform.org}
-                            </div>
-                          </div>
-                        </div>
-                        <ExternalLink className="w-4 h-4 text-[#86868B] group-hover:text-[#0071E3] transition-colors shrink-0" />
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-xl bg-white border border-black/[0.08] shadow-2xs flex items-center justify-center shrink-0 p-1 overflow-hidden">
+                        {platform.icon ? (
+                          <img
+                            src={platform.icon}
+                            alt={platform.name}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <img
+                            src={LOGO_URL}
+                            alt={platform.name}
+                            className="w-full h-full object-contain"
+                          />
+                        )}
                       </div>
-
-                      <p className="mt-3 text-[12.5px] sm:text-[13px] text-[#6E6E73] leading-relaxed">
-                        {platform.desc}
-                      </p>
+                      <div>
+                        <div className="text-[15px] font-bold text-[#141416]">
+                          {platform.name}
+                        </div>
+                        <div className="text-[12.5px] text-[#6E6E73] mt-0.5">
+                          {platform.org}
+                        </div>
+                      </div>
                     </div>
-
-                    <div className="pt-2 border-t border-black/[0.05] flex items-center justify-between text-[12px] font-medium text-[#0066CC]">
-                      <span>访问官方网站 · {platform.domain}</span>
-                      <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                    </div>
-                  </motion.a>
+                    <ExternalLink className="w-4 h-4 text-[#86868B] group-hover:text-[#141416] transition-colors shrink-0" />
+                  </a>
                 ))}
               </div>
+            </section>
+          </div>
+
+          {/* 5. MINIMAL FOOTER (No duplicate CTA card) */}
+          <footer className="w-full px-4 sm:px-7 py-8">
+            <div className="max-w-[1240px] mx-auto pt-4 border-t border-black/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[12px] text-[#6E6E73]">
+              <span>© 2026 Cталин · 湘ICP备2025137878号</span>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={openReleasesPage}
+                  className="hover:text-[#141416] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  更新日志
+                </button>
+                <span className="text-[#C7C5BE]">·</span>
+                <button
+                  type="button"
+                  onClick={() => openPolicyPage('terms')}
+                  className="hover:text-[#141416] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  服务条款
+                </button>
+                <span className="text-[#C7C5BE]">·</span>
+                <button
+                  type="button"
+                  onClick={() => openPolicyPage('privacy')}
+                  className="hover:text-[#141416] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  隐私政策
+                </button>
+                <span className="text-[#C7C5BE]">·</span>
+                <a
+                  href={GITHUB_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-1 hover:text-[#141416] transition-colors whitespace-nowrap"
+                >
+                  <img
+                    src="https://cdn.simpleicons.org/github/181717"
+                    alt="GitHub"
+                    className="w-3.5 h-3.5 object-contain opacity-75 group-hover:opacity-100 transition-opacity"
+                  />
+                  <span>GitHub</span>
+                </a>
+              </div>
             </div>
-          </section>
-
-          {/* 5. MINIMALIST iOS BOTTOM CONVERSION & FOOTER */}
-          <section className="w-full bg-white py-10 sm:py-14">
-            <div className="max-w-[1040px] mx-auto px-4 sm:px-6">
-              <motion.div
-                initial={{ opacity: 0, y: 18, scale: 0.98 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true, margin: '-30px' }}
-                transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                className="relative overflow-hidden rounded-[24px] bg-[#F5F5F7] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-black/[0.04]"
+          </footer>
+        </div>
+      ) : (
+        /* ==================== PAGE VIEW 1: APPLE WEB APP STORE LIGHT-MODE LAYOUT (QUIZLET REFERENCE) ==================== */
+        <div className="min-h-screen w-full bg-white text-[#1C1C1E] selection:bg-[#007AFF] selection:text-white pb-16">
+          {/* 1. MINIMAL ICON-ONLY BACK BUTTON (No white top bar, no "返回官网" text, no duplicate "获取" button) */}
+          <header className="fixed top-3 left-3 sm:top-4 sm:left-5 z-40 pointer-events-none">
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={handleTopBack}
+                aria-label="返回"
+                className="pointer-events-auto w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/15 hover:bg-black/25 backdrop-blur-md text-white flex items-center justify-center transition-colors cursor-pointer"
               >
-                {/* Subtle Gaussian Splash inside conversion dock */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-12 -top-12 w-56 h-56 rounded-full bg-gradient-to-br from-[#007AFF]/18 via-[#32ADE6]/15 to-transparent blur-3xl"
-                />
+                <ChevronLeft className="w-5 h-5 -ml-0.5" />
+              </button>
+            </div>
+          </header>
 
-                <div className="relative flex items-center gap-3.5 min-w-0">
+          {/* 2. ROYAL-BLUE MESH GRADIENT HERO BANNER (Exact match to Quizlet Desktop & Mobile App Store header) */}
+          <section className="w-full md:px-6 lg:px-8">
+            <div className="relative w-full max-w-[1200px] mx-auto overflow-hidden md:rounded-b-[28px] bg-[linear-gradient(135deg,#5E76F8_0%,#3552E8_48%,#1B32B8_100%)] shadow-[0_12px_32px_rgba(27,50,184,0.16)]">
+              {/* Soft Ambient Highlight Glow matching Quizlet Banner */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-16 left-[52%] w-[340px] h-[340px] rounded-full bg-white/25 blur-3xl"
+              />
+
+              <div className="relative z-10 px-5 sm:px-10 md:px-14 pt-11 pb-7 sm:py-10 md:py-11 flex items-center gap-4 sm:gap-8">
+                {/* Large Squircle App Icon */}
+                <div className="w-[96px] h-[96px] sm:w-[136px] sm:h-[136px] md:w-[152px] md:h-[152px] rounded-[22px] sm:rounded-[32px] md:rounded-[36px] bg-white shadow-[0_14px_34px_rgba(10,22,80,0.28)] p-2 sm:p-3.5 shrink-0 flex items-center justify-center">
                   <img
                     src={LOGO_URL}
                     onError={(e) => {
@@ -2583,485 +3093,384 @@ function AppContent() {
                     }}
                     alt="工小湖"
                     referrerPolicy="no-referrer"
-                    className="w-12 h-12 rounded-2xl border border-black/[0.08] p-1 bg-white shrink-0 object-contain"
+                    className="w-full h-full object-contain rounded-[16px] sm:rounded-[22px]"
                   />
-                  <div className="min-w-0">
-                    <h3 className="text-[16px] sm:text-[18px] font-bold text-[#1D1D1F] truncate">
-                      获取工小湖 {latestVersion} · 装下所有繁杂
-                    </h3>
-                    <p className="text-[12.5px] sm:text-[13.5px] text-[#86868B] truncate mt-0.5">
-                      微信小程序 · iOS TestFlight（限时 10,000 名） · Android
-                    </p>
-                  </div>
                 </div>
 
-                <div className="relative flex items-center gap-2.5 shrink-0">
-                  <motion.a
-                    href={GITHUB_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    whileHover={{ scale: 1.04 }}
-                    whileTap={{ scale: 0.96 }}
-                    className="px-4 py-2 rounded-full bg-white hover:bg-[#E8E8ED] text-[#1D1D1F] text-[13.5px] font-semibold border border-black/[0.08] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
-                  >
-                    <Star className="w-3.5 h-3.5 text-[#FF9500] fill-[#FF9500]" />
-                    <span>星标</span>
-                  </motion.a>
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.04 }}
-                    whileTap={{ scale: 0.96 }}
-                    onClick={openStorePage}
-                    className="flex-1 sm:flex-initial px-6 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-[14px] font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    获取
-                  </motion.button>
-                </div>
-              </motion.div>
-
-              <footer className="mt-8 pt-5 border-t border-[#E5E5EA] flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-[#86868B]">
-                <span>© 2026 Cталин · 湘ICP备2025137878号</span>
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={openStorePage}
-                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
-                  >
-                    下载页
-                  </button>
-                  <span className="text-[#D2D2D7]">·</span>
-                  <button
-                    type="button"
-                    onClick={openReleasesPage}
-                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
-                  >
-                    更新记录
-                  </button>
-                  <span className="text-[#D2D2D7]">·</span>
-                  <a
-                    href="https://www.yuketang.cn"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#1D1D1F] transition-colors"
-                  >
-                    雨课堂官网
-                  </a>
-                  <span className="text-[#D2D2D7]">·</span>
-                  <a
-                    href="https://www.educoder.net"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#1D1D1F] transition-colors"
-                  >
-                    头歌官网
-                  </a>
-                  <span className="text-[#D2D2D7]">·</span>
-                  <button
-                    type="button"
-                    onClick={() => openPolicyPage('terms')}
-                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
-                  >
-                    服务条款
-                  </button>
-                  <span className="text-[#D2D2D7]">·</span>
-                  <button
-                    type="button"
-                    onClick={() => openPolicyPage('privacy')}
-                    className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
-                  >
-                    隐私政策
-                  </button>
-                  <span className="text-[#D2D2D7]">·</span>
-                  <a
-                    href="https://blog.jiclub.site"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#1D1D1F] transition-colors"
-                  >
-                    博客
-                  </a>
-                  <span className="text-[#D2D2D7]">·</span>
-                  <a
-                    href={GITHUB_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#1D1D1F] transition-colors"
-                  >
-                    GitHub
-                  </a>
-                </div>
-              </footer>
-            </div>
-          </section>
-        </div>
-      ) : (
-        /* ==================== PAGE VIEW 1: APP STORE DETAIL DOWNLOAD PAGE (store) ==================== */
-        <main className="w-full px-4 sm:px-6 md:px-8 pb-14">
-          {/* 2. APP HEADER */}
-          <section className="pt-4 sm:pt-6 pb-5 sm:pb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-stretch gap-4 sm:gap-5">
-              <div className="w-[92px] h-[92px] sm:w-[108px] sm:h-[108px] md:w-[116px] md:h-[116px] rounded-[22px] sm:rounded-[26px] bg-white border border-black/[0.08] shadow-2xs overflow-hidden shrink-0 p-1.5 flex items-center justify-center">
-                <img
-                  src={LOGO_URL}
-                  onError={(e) => {
-                    if (e.currentTarget.src !== LOGO_FALLBACK_URL) {
-                      e.currentTarget.src = LOGO_FALLBACK_URL;
-                    }
-                  }}
-                  alt="工小湖"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain rounded-[16px] sm:rounded-[18px]"
-                />
-              </div>
-
-              <div className="flex-1 flex flex-col justify-between py-0.5 min-w-0">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-[22px] sm:text-[26px] font-bold tracking-tight text-[#1C1C1E] leading-tight">
-                      工小湖
-                    </h1>
-                    <span className="text-[11px] font-semibold text-[#8E8E93] border border-[#E5E5EA] rounded px-1.5 py-0.5 leading-none">
-                      4+
-                    </span>
-                  </div>
-                  <p className="text-[13px] sm:text-[15px] text-[#8E8E93] mt-0.5 truncate">
-                    一个工小湖，装下所有繁杂 · 智慧教务、雨课堂与头歌实训
+                {/* Right White Typography & Translucent Pill Action (Clean, non-stacked on mobile) */}
+                <div className="min-w-0 flex-1 text-white">
+                  <h1 className="text-[22px] sm:text-[30px] md:text-[34px] font-bold tracking-tight text-white leading-tight">
+                    工小湖
+                  </h1>
+                  <p className="mt-1 text-[13.5px] sm:text-[16px] font-medium text-white/95 leading-snug">
+                    一个工小湖，装下所有繁杂
                   </p>
-                </div>
+                  <p className="mt-0.5 text-[12px] sm:text-[13px] text-white/75">
+                    免费 · 全平台支持
+                  </p>
 
-                <div className="flex items-center pt-2">
-                  <button
-                    onClick={() => setGetSheetOpen(true)}
-                    className="px-7 py-1.5 rounded-full bg-[#007AFF] hover:bg-[#0066CC] active:scale-95 text-white text-[15px] font-bold tracking-tight transition-all whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    获取
-                  </button>
+                  <div className="mt-3 flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => setGetSheetOpen(true)}
+                      className="px-5 py-1.5 rounded-full bg-white/22 hover:bg-white/32 active:scale-95 backdrop-blur-md text-white text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      获取
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
+          </section>
 
-            {/* Desktop/Tablet Right-Side Quick Access Cards */}
-            <div className="hidden md:flex items-center gap-3 shrink-0">
-              <button
-                onClick={() => setGetSheetOpen(true)}
-                className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[#F2F2F7] hover:bg-[#E5E5EA]/80 transition-colors text-left cursor-pointer"
-              >
-                <img
-                  src="/blog-assets/qrcode_clean.png"
-                  alt="小程序码"
-                  className="w-10 h-10 rounded-lg bg-white p-0.5 border border-black/[0.06] shrink-0"
-                />
-                <div>
-                  <div className="text-[13px] font-bold text-[#1C1C1E] flex items-center gap-1">
-                    <QrCode className="w-3.5 h-3.5 text-[#007AFF]" />
-                    <span>微信小程序</span>
-                  </div>
-                  <div className="text-[11px] text-[#8E8E93] mt-0.5">
-                    扫码立即使用
-                  </div>
+          <main className="max-w-[1200px] mx-auto px-4 sm:px-8">
+            {/* 3. BORDERLESS METADATA STRIP (2 Columns on Mobile, 6 Columns on Desktop — Exact Quizlet match) */}
+            <section className="py-5 sm:py-6 grid grid-cols-2 md:grid-cols-6 gap-y-4 text-center select-none">
+              <a href="#ratings" className="px-2 hover:opacity-80 transition-opacity">
+                <div className="text-[11px] font-semibold tracking-wide text-[#8E8E93] uppercase">
+                  1,286 评分
                 </div>
-              </button>
-
-              <a
-                href={ANDROID_DOWNLOAD_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[#F2F2F7] hover:bg-[#E5E5EA]/80 transition-colors text-left cursor-pointer"
-              >
-                <div className="w-10 h-10 rounded-lg bg-white border border-black/[0.06] flex items-center justify-center text-[#007AFF] shrink-0">
-                  <Download className="w-4 h-4" />
+                <div className="text-[22px] sm:text-[24px] font-bold text-[#48484A] leading-tight mt-0.5">
+                  4.9
                 </div>
-                <div>
-                  <div className="text-[13px] font-bold text-[#1C1C1E]">
-                    Android 客户端
-                  </div>
-                  <div className="text-[11px] text-[#8E8E93] mt-0.5">
-                    {latestVersion} · 立即下载
-                  </div>
+                <div className="text-[11px] text-[#48484A] tracking-tight mt-0.5">
+                  ★★★★★
                 </div>
               </a>
 
+              <div className="px-2">
+                <div className="text-[11px] font-semibold tracking-wide text-[#8E8E93] uppercase">
+                  年龄评级
+                </div>
+                <div className="text-[22px] sm:text-[24px] font-bold text-[#48484A] leading-tight mt-0.5">
+                  4+
+                </div>
+                <div className="text-[11px] text-[#8E8E93] mt-0.5">
+                  全平台支持
+                </div>
+              </div>
+
+              <div className="hidden md:block px-2">
+                <div className="text-[11px] font-semibold tracking-wide text-[#8E8E93] uppercase">
+                  排行榜
+                </div>
+                <div className="text-[22px] sm:text-[24px] font-bold text-[#48484A] leading-tight mt-0.5">
+                  #1
+                </div>
+                <div className="text-[11px] text-[#8E8E93] mt-0.5">
+                  教育与效率
+                </div>
+              </div>
+
               <a
-                href={IOS_DOWNLOAD_URL}
+                href={GITHUB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[#F2F2F7] hover:bg-[#E5E5EA]/80 transition-colors text-left cursor-pointer"
+                className="hidden md:block px-2 hover:opacity-80 transition-opacity"
               >
-                <div className="w-10 h-10 rounded-lg bg-white border border-black/[0.06] flex items-center justify-center text-[#007AFF] shrink-0">
-                  <Download className="w-4 h-4" />
+                <div className="text-[11px] font-semibold tracking-wide text-[#8E8E93] uppercase">
+                  开发者
                 </div>
-                <div>
-                  <div className="text-[13px] font-bold text-[#1C1C1E]">
-                    iOS TestFlight
-                  </div>
-                  <div className="text-[11px] text-[#8E8E93] mt-0.5">
-                    限时 10,000 名用户体验
-                  </div>
+                <div className="mt-1 flex items-center justify-center text-[#48484A]">
+                  <User className="w-5 h-5 stroke-[2.2]" />
+                </div>
+                <div className="text-[11px] text-[#8E8E93] mt-1 truncate">
+                  StalinDev54
                 </div>
               </a>
-            </div>
-          </section>
 
-          {/* 3. HORIZONTAL METADATA STRIP */}
-          <section className="py-3.5 border-y border-[#E5E5EA] grid grid-cols-4 text-center select-none">
-            <a href="#ratings" className="px-1 hover:opacity-80 transition-opacity">
-              <div className="text-[10px] sm:text-[12px] text-[#8E8E93] truncate">
-                1,286 个评分
-              </div>
-              <div className="text-[18px] sm:text-[21px] font-bold text-[#8E8E93] font-mono tabular-nums leading-tight mt-0.5">
-                4.9
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#8E8E93] tracking-tighter mt-0.5">
-                ★★★★★
-              </div>
-            </a>
-
-            <div className="px-1 border-l border-[#E5E5EA]">
-              <div className="text-[10px] sm:text-[12px] text-[#8E8E93]">年龄分级</div>
-              <div className="text-[18px] sm:text-[21px] font-bold text-[#8E8E93] font-mono tabular-nums leading-tight mt-0.5">
-                4+
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#8E8E93] mt-0.5">教育</div>
-            </div>
-
-            <div className="px-1 border-l border-[#E5E5EA]">
-              <div className="text-[10px] sm:text-[12px] text-[#8E8E93]">排行榜</div>
-              <div className="text-[18px] sm:text-[21px] font-bold text-[#8E8E93] font-mono tabular-nums leading-tight mt-0.5">
-                #1
-              </div>
-              <div className="text-[10px] sm:text-[11px] text-[#8E8E93] mt-0.5">效率</div>
-            </div>
-
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-1 border-l border-[#E5E5EA] hover:opacity-80 transition-opacity"
-            >
-              <div className="text-[10px] sm:text-[12px] text-[#8E8E93]">开发者</div>
-              <div className="flex justify-center my-1">
-                <div className="w-5 h-5 rounded-md border border-[#8E8E93] flex items-center justify-center text-[#8E8E93]">
-                  <User className="w-3.5 h-3.5" />
+              <div className="hidden md:block px-2">
+                <div className="text-[11px] font-semibold tracking-wide text-[#8E8E93] uppercase">
+                  语言
+                </div>
+                <div className="text-[22px] sm:text-[24px] font-bold text-[#48484A] leading-tight mt-0.5">
+                  ZH
+                </div>
+                <div className="text-[11px] text-[#8E8E93] mt-0.5">
+                  简体中文
                 </div>
               </div>
-              <div className="text-[10px] sm:text-[11px] text-[#8E8E93] truncate">
-                StalinDev54
-              </div>
-            </a>
-          </section>
 
-          {/* 4. WHAT'S NEW (新功能 - 动态同步最新 GitHub Release) */}
-          <section className="py-5 border-b border-[#E5E5EA] space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-baseline gap-3">
-                <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
-                  新功能
-                </h2>
-                <span className="text-[13px] text-[#8E8E93] font-mono">
-                  版本 {latestVersionNum}
-                </span>
+              <div className="hidden md:block px-2">
+                <div className="text-[11px] font-semibold tracking-wide text-[#8E8E93] uppercase">
+                  大小
+                </div>
+                <div className="text-[22px] sm:text-[24px] font-bold text-[#48484A] leading-tight mt-0.5">
+                  15.5
+                </div>
+                <div className="text-[11px] text-[#8E8E93] mt-0.5">
+                  MB
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={openReleasesPage}
-                className="text-[14px] text-[#007AFF] font-medium hover:underline inline-flex items-center gap-1 cursor-pointer"
+            </section>
+
+            {/* 4. TALL ROUNDED POSTER CARDS (2 visible on Mobile, 5 visible across Desktop matching Quizlet) */}
+            <section className="pb-6 border-b border-[#E5E5EA]">
+              <div
+                ref={scrollRef}
+                onTouchStart={handleCarouselTouchStart}
+                onTouchMove={handleCarouselTouchMove}
+                onTouchEnd={handleCarouselTouchEnd}
+                onTouchCancel={handleCarouselTouchEnd}
+                onMouseDown={handleCarouselMouseDown}
+                onMouseMove={handleCarouselMouseMove}
+                onMouseUp={handleCarouselMouseUpOrLeave}
+                onMouseLeave={handleCarouselMouseUpOrLeave}
+                style={{ WebkitOverflowScrolling: 'touch' }}
+                className={`-mx-4 px-4 sm:mx-0 sm:px-0 flex lg:grid lg:grid-cols-5 items-stretch gap-3 sm:gap-4 overflow-x-auto lg:overflow-visible overscroll-x-contain pb-1 no-scrollbar select-none ${
+                  isDragging ? 'cursor-grabbing' : 'cursor-grab lg:cursor-default'
+                }`}
               >
-                <History className="w-3.5 h-3.5" />
-                <span>版本历史记录</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-4 text-[14px] text-[#1C1C1E] leading-relaxed">
-              {whatsNewCards.map((card, cIdx) => (
-                <div
-                  key={cIdx}
-                  className="md:bg-[#F2F2F7]/70 md:p-3.5 md:rounded-2xl"
-                >
-                  <span className="font-semibold block text-[#1C1C1E] mb-0.5">
-                    {card.title}
-                  </span>
-                  <span className="text-[#3A3A3C] text-[13px] line-clamp-3">
-                    {card.desc}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* 5. PREVIEW (预览 - 精选 6 张雨课堂与头歌实机截图) */}
-          <section className="py-6 border-b border-[#E5E5EA] space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
-                预览
-              </h2>
-            </div>
-
-            <div
-              ref={scrollRef}
-              onTouchStart={handleCarouselTouchStart}
-              onTouchMove={handleCarouselTouchMove}
-              onTouchEnd={handleCarouselTouchEnd}
-              onTouchCancel={handleCarouselTouchEnd}
-              onMouseDown={handleCarouselMouseDown}
-              onMouseMove={handleCarouselMouseMove}
-              onMouseUp={handleCarouselMouseUpOrLeave}
-              onMouseLeave={handleCarouselMouseUpOrLeave}
-              style={{ WebkitOverflowScrolling: 'touch' }}
-              className={`flex md:grid md:grid-cols-6 items-start gap-3 sm:gap-3.5 overflow-x-auto overscroll-x-contain md:overflow-visible pb-2 md:pb-0 no-scrollbar select-none ${
-                isDragging
-                  ? 'cursor-grabbing'
-                  : 'cursor-grab md:cursor-pointer'
-              }`}
-            >
-              {SCREENSHOTS.map((shot, idx) => (
-                <div
-                  key={shot.id}
-                  onClick={() => {
-                    if (dragDistance < 8) {
-                      setLightboxState({
-                        items: SCREENSHOTS,
-                        index: idx
-                      });
-                    }
-                  }}
-                  className="shrink-0 w-[196px] sm:w-[210px] md:w-full flex flex-col cursor-pointer group"
-                >
-                  <div className="rounded-[18px] lg:rounded-[22px] overflow-hidden border border-black/[0.08] bg-[#F2F2F7] shadow-2xs group-hover:opacity-95 transition-opacity">
-                    <img
-                      src={shot.src}
-                      alt={shot.title}
-                      draggable={false}
-                      referrerPolicy="no-referrer"
-                      className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none"
-                    />
-                  </div>
-                  <span className="mt-1.5 text-[12px] font-medium text-[#8E8E93] truncate px-0.5">
-                    {shot.title}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* 6. RATINGS & REVIEWS */}
-          <section id="ratings" className="py-6 border-b border-[#E5E5EA] space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
-                评分及评论
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
-              <div className="lg:col-span-4">
-                <div className="flex items-center justify-between gap-5">
-                  <div className="text-center shrink-0">
-                    <div className="text-[48px] sm:text-[54px] font-extrabold tracking-tight text-[#1C1C1E] leading-none font-mono tabular-nums">
-                      4.9
-                    </div>
-                    <div className="text-[12px] font-semibold text-[#8E8E93] mt-1.5">
-                      满分 5 分
-                    </div>
-                  </div>
-
-                  <div className="flex-1 space-y-1">
-                    {[
-                      { stars: 5, pct: '92%' },
-                      { stars: 4, pct: '6%' },
-                      { stars: 3, pct: '2%' },
-                      { stars: 2, pct: '0%' },
-                      { stars: 1, pct: '0%' }
-                    ].map((row) => (
-                      <div key={row.stars} className="flex items-center gap-2">
-                        <div className="w-13 text-right text-[9px] text-[#8E8E93] tracking-tighter leading-none shrink-0">
-                          {'★'.repeat(row.stars)}
-                        </div>
-                        <div className="flex-1 h-1.5 rounded-full bg-[#E5E5EA] overflow-hidden">
-                          <div
-                            className="h-full bg-[#8E8E93] rounded-full"
-                            style={{ width: row.pct }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                    <div className="text-right text-[12px] text-[#8E8E93] pt-1 font-mono tabular-nums">
-                      1,286 个评分
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-8 flex md:grid md:grid-cols-3 items-stretch gap-3.5 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar snap-x snap-mandatory md:snap-none">
-                {REVIEWS.map((rev) => (
+                {APP_STORE_POSTERS.map((poster, idx) => (
                   <div
-                    key={rev.id}
-                    className="snap-start shrink-0 w-[276px] sm:w-[300px] md:w-full bg-[#F2F2F7] rounded-[20px] p-4 flex flex-col justify-between space-y-2"
+                    key={poster.id}
+                    onClick={() => {
+                      if (dragDistance < 8) {
+                        setLightboxState({
+                          items: APP_STORE_POSTERS,
+                          index: idx
+                        });
+                      }
+                    }}
+                    className={`shrink-0 w-[43vw] max-w-[196px] sm:w-[216px] lg:w-full lg:max-w-none rounded-[22px] sm:rounded-[26px] overflow-hidden pt-4 sm:pt-5 px-3 sm:px-4 pb-0 flex flex-col justify-between cursor-pointer group shadow-xs border border-black/[0.06] ${poster.bgClass}`}
                   >
-                    <div className="space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-[14px] font-bold text-[#1C1C1E] line-clamp-1">
-                          {rev.title}
-                        </h3>
-                        <span className="text-[12px] text-[#8E8E93] whitespace-nowrap shrink-0">
-                          {rev.date}
+                    <div className="text-center">
+                      <h3
+                        className={`font-craft-serif text-[15.5px] sm:text-[18.5px] font-medium leading-[1.25] tracking-tight ${poster.textClass}`}
+                      >
+                        <span>{poster.headlineTop}</span>
+                        <br />
+                        <span className={poster.accentClass}>
+                          {poster.headlineAccent}
                         </span>
-                      </div>
+                        {poster.headlineBottom && (
+                          <>
+                            <br />
+                            <span>{poster.headlineBottom}</span>
+                          </>
+                        )}
+                      </h3>
+                    </div>
 
-                      <div className="flex items-center justify-between text-[12px]">
-                        <span className="text-[#FF9500] tracking-tighter">
-                          {'★'.repeat(rev.rating)}
-                          {'☆'.repeat(5 - rev.rating)}
-                        </span>
-                        <span className="text-[#8E8E93] truncate max-w-[120px]">
-                          {rev.author}
-                        </span>
+                    <div className="mt-3 sm:mt-4 mx-auto w-[92%] rounded-t-[16px] sm:rounded-t-[22px] bg-[#141416] p-[3.5px] sm:p-[4.5px] pb-0 shadow-md border-t border-x border-white/20">
+                      <div className="relative rounded-t-[13px] sm:rounded-t-[18px] overflow-hidden bg-black">
+                        <img
+                          src={poster.src}
+                          alt={poster.title}
+                          draggable={false}
+                          referrerPolicy="no-referrer"
+                          className="w-full aspect-[9/16.5] object-cover object-top group-hover:scale-[1.015] transition-transform duration-300 pointer-events-none"
+                        />
                       </div>
-
-                      <p className="text-[13px] text-[#3A3A3C] leading-relaxed line-clamp-4 pt-0.5">
-                        {rev.content}
-                      </p>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
-          </section>
 
-          {/* 7. INFORMATION TABLE (简约 iOS App Store 信息栏) */}
-          <section className="py-6 space-y-2">
-            <h2 className="text-[20px] font-bold tracking-tight text-[#1C1C1E]">
-              信息
-            </h2>
-
-            <div className="divide-y divide-[#E5E5EA] text-[14px]">
-              <div className="py-3 flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93]">销售商</span>
-                <span className="text-[#1C1C1E]">Cталин</span>
-              </div>
-
-              <div className="py-3 flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93]">类别</span>
-                <span className="text-[#1C1C1E]">教育</span>
-              </div>
-
-              <div className="py-3 flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93]">兼容性</span>
-                <span className="text-[#1C1C1E]">微信小程序 · iOS · Android</span>
-              </div>
-
-              <div className="py-3 flex items-center justify-between gap-4">
-                <span className="text-[#8E8E93]">iOS 公测</span>
-                <a
-                  href={IOS_DOWNLOAD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#007AFF] hover:opacity-80 transition-opacity"
+              {/* Device Compatibility Strip & Editorial Description (Exact match to Quizlet below posters) */}
+              <div className="mt-5 pt-3 border-t border-[#E5E5EA]">
+                <button
+                  type="button"
+                  onClick={() => setGetSheetOpen(true)}
+                  className="w-full flex items-center justify-between text-left text-[12.5px] sm:text-[13px] font-medium text-[#636366] hover:text-[#1C1C1E] transition-colors cursor-pointer"
                 >
-                  TestFlight（限时 10,000 名体验）
-                </a>
-              </div>
-            </div>
+                  <span>微信小程序、iPhone、iPad、Android</span>
+                  <ChevronRight className="w-4 h-4 text-[#8E8E93] shrink-0" />
+                </button>
 
-            <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#8E8E93]">
+                <div className="mt-3 pt-4 border-t border-[#E5E5EA] space-y-2.5 text-[13.5px] sm:text-[14px] text-[#3A3A3C] leading-relaxed max-w-[780px]">
+                  <p>
+                    无论你正在准备期末考试、查看日常课表、参与雨课堂随堂互动，还是完成头歌实践教学关卡，工小湖都能将繁杂的校园系统整合为顺畅的一体化体验。
+                  </p>
+                  <p className="text-[#636366]">
+                    支持离线课表秒开、成绩学分自动核算、雨课堂快速进班与随堂参考、以及头歌 8,930 门动手实训参考，免费开始使用。
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 5. 新内容 (WHAT'S NEW — Side-by-side paragraph + version right column matching Attachment 4) */}
+            <section className="py-6 border-b border-[#E5E5EA]">
+              <button
+                type="button"
+                onClick={openReleasesPage}
+                className="inline-flex items-center gap-1 text-[19px] sm:text-[21px] font-bold tracking-tight text-[#1C1C1E] hover:text-[#007AFF] transition-colors cursor-pointer"
+              >
+                <span>新内容</span>
+                <ChevronRight className="w-5 h-5 text-[#8E8E93]" />
+              </button>
+
+              <div className="mt-3 flex items-start justify-between gap-4 sm:gap-8">
+                <div className="flex-1 text-[13.5px] sm:text-[14.5px] text-[#3A3A3C] leading-relaxed">
+                  <p>
+                    感谢所有使用工小湖并分享反馈的同学！本次更新持续完善日常课堂与实训体验：新增雨课堂随堂自动参考（支持深度 / 快速双模式）、课堂课件一键导出与错题重练、头歌实训自动审题思路参考与长按一键自动通关，以及手机号验证码快捷登录等多项改进与修复。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openReleasesPage}
+                    className="mt-1.5 text-[13.5px] font-semibold text-[#007AFF] hover:underline cursor-pointer"
+                  >
+                    更多
+                  </button>
+                </div>
+
+                <div className="shrink-0 text-right text-[12.5px] sm:text-[13px] text-[#8E8E93] font-mono space-y-0.5">
+                  <div>版本 {latestVersionNum}</div>
+                  <div>{latestRelease.date || '最新'}</div>
+                </div>
+              </div>
+            </section>
+
+            {/* 6. 评分与评论 (RATINGS & REVIEWS) */}
+            <section id="ratings" className="py-6 border-b border-[#E5E5EA] space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[19px] sm:text-[21px] font-bold tracking-tight text-[#1C1C1E] inline-flex items-center gap-1">
+                  <span>评分与评论</span>
+                  <ChevronRight className="w-5 h-5 text-[#8E8E93]" />
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
+                <div className="lg:col-span-4">
+                  <div className="flex items-center justify-between gap-5">
+                    <div className="text-center shrink-0">
+                      <div className="text-[46px] sm:text-[52px] font-extrabold tracking-tight text-[#1C1C1E] leading-none font-mono tabular-nums">
+                        4.9
+                      </div>
+                      <div className="text-[12px] font-semibold text-[#8E8E93] mt-1">
+                        满分 5 分
+                      </div>
+                    </div>
+
+                    <div className="flex-1 space-y-1">
+                      {[
+                        { stars: 5, pct: '92%' },
+                        { stars: 4, pct: '6%' },
+                        { stars: 3, pct: '2%' },
+                        { stars: 2, pct: '0%' },
+                        { stars: 1, pct: '0%' }
+                      ].map((row) => (
+                        <div key={row.stars} className="flex items-center gap-2">
+                          <div className="w-13 text-right text-[9px] text-[#8E8E93] tracking-tighter leading-none shrink-0">
+                            {'★'.repeat(row.stars)}
+                          </div>
+                          <div className="flex-1 h-1.5 rounded-full bg-[#E5E5EA] overflow-hidden">
+                            <div
+                              className="h-full bg-[#3A3A3C] rounded-full"
+                              style={{ width: row.pct }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                      <div className="text-right text-[12px] text-[#8E8E93] pt-1 font-mono tabular-nums">
+                        1,286 个评分
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-8 flex md:grid md:grid-cols-3 items-stretch gap-3 overflow-x-auto md:overflow-visible pb-1 md:pb-0 no-scrollbar snap-x snap-mandatory md:snap-none">
+                  {REVIEWS.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="snap-start shrink-0 w-[264px] sm:w-[290px] md:w-full bg-[#F5F5F7] rounded-[18px] p-4 flex flex-col justify-between space-y-2 border border-black/[0.04]"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-[14px] font-bold text-[#1C1C1E] line-clamp-1">
+                            {rev.title}
+                          </h3>
+                          <span className="text-[12px] text-[#8E8E93] whitespace-nowrap shrink-0">
+                            {rev.date}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[12px]">
+                          <span className="text-[#FF9500] tracking-tighter">
+                            {'★'.repeat(rev.rating)}
+                          </span>
+                          <span className="text-[#8E8E93] truncate max-w-[120px]">
+                            {rev.author}
+                          </span>
+                        </div>
+
+                        <p className="text-[13px] text-[#3A3A3C] leading-relaxed line-clamp-4 pt-0.5">
+                          {rev.content}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* 7. 应用隐私 (APP PRIVACY CARD — Exact structure of Attachment 4 bottom in clean Light Mode) */}
+            <section className="py-6 border-b border-[#E5E5EA] space-y-4">
+              <button
+                type="button"
+                onClick={() => openPolicyPage('privacy')}
+                className="inline-flex items-center gap-1 text-[19px] sm:text-[21px] font-bold tracking-tight text-[#1C1C1E] hover:text-[#007AFF] transition-colors cursor-pointer"
+              >
+                <span>应用隐私</span>
+                <ChevronRight className="w-5 h-5 text-[#8E8E93]" />
+              </button>
+
+              <p className="text-[13.5px] sm:text-[14px] text-[#3A3A3C] leading-relaxed">
+                开发者 <strong className="font-semibold text-[#1C1C1E]">工小湖技术研发团队</strong> 表示，该应用的隐私实践遵循端侧本地沙盒解析与官方直连原则。欲了解更多信息，请参阅{' '}
+                <button
+                  type="button"
+                  onClick={() => openPolicyPage('privacy')}
+                  className="text-[#007AFF] hover:underline cursor-pointer font-medium"
+                >
+                  开发者的隐私政策
+                </button>
+                。
+              </p>
+
+              <div className="rounded-[22px] bg-[#F5F5F7] border border-black/[0.05] p-5 sm:p-7 max-w-[560px]">
+                <div className="flex flex-col items-center text-center">
+                  <div className="w-10 h-10 rounded-full bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center">
+                    <User className="w-5 h-5" />
+                  </div>
+                  <h3 className="mt-2.5 text-[16px] font-bold text-[#1C1C1E]">
+                    端侧安全与数据脱敏
+                  </h3>
+                  <p className="mt-1 text-[12.5px] text-[#636366]">
+                    以下数据仅驻留本地设备沙盒或经端侧实时脱敏处理：
+                  </p>
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-y-3.5 gap-x-4 text-[13px] sm:text-[13.5px] text-[#1C1C1E] font-medium">
+                  <div className="flex items-center gap-2.5">
+                    <GraduationCap className="w-4 h-4 text-[#636366] shrink-0" />
+                    <span className="truncate">教务凭证直连</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Calendar className="w-4 h-4 text-[#636366] shrink-0" />
+                    <span className="truncate">课表本地加密</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <BookOpen className="w-4 h-4 text-[#636366] shrink-0" />
+                    <span className="truncate">课件本地导出</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Sparkles className="w-4 h-4 text-[#636366] shrink-0" />
+                    <span className="truncate">参考实时脱敏</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <FileText className="w-4 h-4 text-[#636366] shrink-0" />
+                    <span className="truncate">多号沙盒隔离</span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Check className="w-4 h-4 text-[#636366] shrink-0" />
+                    <span className="truncate">支持一键抹除</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 8. 极简页脚 */}
+            <section className="py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#8E8E93]">
               <span>© 2026 Cталин · 湘ICP备2025137878号</span>
               <div className="flex items-center gap-2.5">
                 <button
@@ -3080,9 +3489,9 @@ function AppContent() {
                   隐私政策
                 </button>
               </div>
-            </div>
-          </section>
-        </main>
+            </section>
+          </main>
+        </div>
       )}
 
       {/* ==================== ULTRA-CLEAN iOS "获取" SHEET ==================== */}
@@ -3169,6 +3578,28 @@ function AppContent() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-4 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#007AFF] text-[13px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                >
+                  获取
+                </a>
+              </div>
+
+              <div className="py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#1C1C1E] truncate flex items-center gap-1.5">
+                    <span>工小湖 Pro 会员</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#141416] text-[#F3C677] text-[10px] font-bold">
+                      PRO
+                    </span>
+                  </div>
+                  <div className="text-[12px] text-[#8E8E93] truncate">
+                    随堂参考不限次 · 实训自动通关
+                  </div>
+                </div>
+                <a
+                  href={PRO_SHOP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-1.5 rounded-full bg-[#141416] hover:bg-[#27272B] text-[#F3C677] text-[13px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                 >
                   获取
                 </a>
