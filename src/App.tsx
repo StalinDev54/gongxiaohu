@@ -779,6 +779,58 @@ interface ShopFaqItem {
   answerLines: string[];
 }
 
+const PLAN_FAQS: ShopFaqItem[] = [
+  {
+    question: '免费版「基础用户」和「工小湖 Pro」有什么区别？',
+    answerLines: [
+      '基础用户完全免费，已覆盖日常上课、课件丝滑同步、教务课表成绩查询以及头歌（EduCoder）实训辅助等核心体验。',
+      '工小湖 Pro 解除全部高级能力限制，支持无限次免广告课堂参考、全量课件 PDF 导出、动态码辅助与超时补交等功能。'
+    ]
+  },
+  {
+    question: '注册成为「购买会员」和购买「工小湖 Pro」一样吗？',
+    answerLines: [
+      '不一样。免费注册账号后即成为「购买会员」，并非直接获赠工小湖 Pro 订阅；解锁 Pro 功能仍需按天、按月或按季自由选购。',
+      '购买会员可享充值满额加赠、自购最高六折专属折扣、后台工单一对一支持，并可立即开启推广中心邀请赚钱。'
+    ]
+  },
+  {
+    question: '推广中心怎么赚钱？邀请注册和购买都有分佣吗？',
+    answerLines: [
+      '登录推广中心即可获取专属推广链接，分享给同学后，受邀好友完成注册并产生充值或购卡消费均可触发佣金分成。',
+      '推广业绩越高返佣比例越高（最高可享 40% 分佣空间），账单实时入账结算，达标还有机会解锁永久会员权益。'
+    ]
+  },
+  {
+    question: '不升级 Pro 可以免费获得课堂参考次数吗？',
+    answerLines: [
+      '可以。基础用户不仅自带初始免费次数，还可通过每日连续阶梯签到持续累积（跨天不清零），或在微信小程序通过趣味品鉴额外增次。',
+      '所有已经参考过的历史题目在再次回显与复盘时均免扣次数。'
+    ]
+  },
+  {
+    question: '购买后如何查询订单并激活兑换码？',
+    answerLines: [
+      '支付成功后页面通常会自动展示兑换码；如未收到邮件，可登录账号进入订单查询页，凭支付账单中的「商家订单号」随时找回。',
+      '打开工小湖客户端（微信小程序 / iOS / Android），进入「支持中心 → 兑换码兑换」，填入兑换码并验证对应注册邮箱即可完成激活与绑定。'
+    ]
+  },
+  {
+    question: '支持多设备使用吗？我的账号与隐私安全吗？',
+    answerLines: [
+      '全面支持微信小程序、iOS 与 Android 客户端，流畅节点保障多端上课与实训体验。',
+      '登录会话凭证仅加密驻留于个人设备本地沙盒内，绝不截留明文密码，随时支持一键解绑或清空全部本地数据。'
+    ]
+  },
+  {
+    question: '遇到激活、使用或售后问题如何获取一对一支持？',
+    answerLines: [
+      '注册成为购买会员后，可直接在后台发起一对一专属工单，账号激活、兑换码与推广分佣结算问题均由工程师优先跟进处理。',
+      '你也可以点击上方官方频道卡片扫码加入官方频道，及时获取版本更新通知与老用户专属福利。'
+    ]
+  }
+];
+
 interface ShopComparePlanData {
   planName: string;
   basicTitle: string;
@@ -796,11 +848,10 @@ interface ShopComparePlanData {
   adBonusCount: string;
   referenceRules: ShopRulePoint[];
   registerPromoBadge: string;
-   rechargeBonuses: Array<{ amount: string; bonus: string }>;
+  rechargeBonuses: Array<{ amount: string; bonus: string }>;
   referralPerks: ShopRulePoint[];
   activationSteps: string[];
   orderSteps: string[];
-  faqs: ShopFaqItem[];
   channelHeading: string;
   channelDesc: string;
   channelImageUrl: string;
@@ -827,7 +878,6 @@ const EMPTY_SHOP_COMPARE_DATA: ShopComparePlanData = {
   referralPerks: [],
   activationSteps: [],
   orderSteps: [],
-  faqs: [],
   channelHeading: '',
   channelDesc: '',
   channelImageUrl: SHOP_CHANNEL_IMAGE_URL
@@ -938,7 +988,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
       }
     }
 
-    // Parse section headings (h2) dynamically for register promo, referral perks, order query, activation steps, channel welfare, and FAQs
+    // Parse section headings (h2) dynamically for register promo, referral perks, order query, activation steps, and channel welfare
     let registerPromoBadge = '';
     const referralPerks: ShopRulePoint[] = [];
     const orderSteps: string[] = [];
@@ -946,27 +996,16 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
     let channelHeading = '';
     let channelDesc = '';
     let channelImageUrl = SHOP_CHANNEL_IMAGE_URL;
-    const faqs: ShopFaqItem[] = [];
-
-    // Add 课堂参考使用规则 to FAQs first if parsed
-    if (referenceRules.length > 0) {
-      faqs.push({
-        question: refRuleH3 ? sanitizeText(refRuleH3.textContent || '') : '课堂参考使用规则',
-        answerLines: referenceRules.map((r) => `${r.title}：${r.desc}`)
-      });
-    }
 
     const h2List = Array.from(richRoot.querySelectorAll('h2'));
     for (const h2 of h2List) {
       const rawH2 = sanitizeText(h2.textContent || '');
       const cleanTitle = rawH2.replace(/^[一二三四五六七八九十]+[、.．]\s*/, '').trim();
 
-      const sectionLines: string[] = [];
       let sibling = h2.nextElementSibling;
       while (sibling && sibling.tagName.toLowerCase() !== 'h2') {
         const tag = sibling.tagName.toLowerCase();
         if (tag === 'h3') {
-          // skip h3 sub-block inside h2 if already handled
           sibling = sibling.nextElementSibling;
           if (sibling && (sibling.tagName.toLowerCase() === 'ul' || sibling.tagName.toLowerCase() === 'ol')) {
             sibling = sibling.nextElementSibling;
@@ -977,7 +1016,6 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
         if (tag === 'p') {
           const pTxt = sanitizeText(sibling.textContent || '');
           if (pTxt) {
-            sectionLines.push(pTxt);
             if (rawH2.includes('注册') && (pTxt.includes('免费') || pTxt.includes('🎁'))) {
               registerPromoBadge = pTxt.replace(/^🎁\s*/, '');
             }
@@ -991,9 +1029,6 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
           const lis = Array.from(sibling.querySelectorAll('li'));
           for (const li of lis) {
             const liTxt = sanitizeText(li.textContent || '');
-            if (liTxt) {
-              sectionLines.push(liTxt);
-            }
             if (rawH2.includes('推广')) {
               const st = sanitizeText(li.querySelector('strong')?.textContent || '');
               const desc = liTxt.replace(new RegExp(`^${st}[：:]?\\s*`), '').trim();
@@ -1005,10 +1040,6 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
             } else if (rawH2.includes('激活') || rawH2.includes('兑换码')) {
               if (liTxt) activationSteps.push(liTxt);
             }
-          }
-        } else if (tag === 'table' && sibling === tables[1]) {
-          for (const b of rechargeBonuses) {
-            sectionLines.push(`单笔充值 ${b.amount} → ${b.bonus}`);
           }
         } else if (tag === 'img') {
           const src = sibling.getAttribute('src')?.trim() || '';
@@ -1030,13 +1061,6 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
 
       if (rawH2.includes('老用户')) {
         channelHeading = cleanTitle;
-      }
-
-      if (!rawH2.includes('会员权益对比') && sectionLines.length > 0) {
-        faqs.push({
-          question: cleanTitle,
-          answerLines: sectionLines
-        });
       }
     }
 
@@ -1117,7 +1141,6 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
       referralPerks,
       activationSteps,
       orderSteps,
-      faqs,
       channelHeading,
       channelDesc,
       channelImageUrl
@@ -3157,7 +3180,7 @@ function AppContent() {
               </h2>
 
               <div className="mt-7 sm:mt-10 divide-y divide-black/[0.12] border-b border-black/[0.12]">
-                {shopCompareData.faqs.map((faq, idx) => {
+                {PLAN_FAQS.map((faq, idx) => {
                   const isOpen = openPlanFaqIdx === idx;
                   return (
                     <div key={faq.question} className="py-4 sm:py-5">
