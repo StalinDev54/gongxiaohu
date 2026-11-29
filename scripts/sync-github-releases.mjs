@@ -279,6 +279,40 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  console.warn('[sync-github-releases] Warning:', err.message);
-});
+async function syncShopItemSnapshot() {
+  try {
+    console.log('[sync-shop-item] Fetching live shop item from https://shop.jiclub.site/item/1...');
+    const res = await fetch(`https://shop.jiclub.site/item/1?_t=${Date.now()}`, {
+      redirect: 'follow',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'zh-CN,zh;q=0.9',
+        'Cache-Control': 'no-cache'
+      }
+    });
+    if (!res.ok) {
+      console.warn(`[sync-shop-item] Shop returned ${res.status}, skipping static snapshot.`);
+      return;
+    }
+    const html = await res.text();
+    if (html.includes('<table') && html.includes('工小湖')) {
+      fs.writeFileSync(path.join(ROOT, 'public', 'shop-item.html'), html, 'utf8');
+      console.log(`[sync-shop-item] Saved live shop snapshot (${html.length} bytes) to public/shop-item.html`);
+    }
+  } catch (err) {
+    console.warn('[sync-shop-item] Warning:', err.message);
+  }
+}
+
+async function runAll() {
+  await Promise.all([
+    main().catch((err) => {
+      console.warn('[sync-github-releases] Warning:', err.message);
+    }),
+    syncShopItemSnapshot()
+  ]);
+}
+
+runAll();

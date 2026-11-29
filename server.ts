@@ -312,6 +312,56 @@ async function startServer() {
     });
   });
 
+  // 1.5 Live Shop Plan HTML proxy endpoint (/api/shop-item)
+  let lastKnownShopHtml: string | null = null;
+  app.get('/api/shop-item', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    try {
+      const upstream = await fetch(`https://shop.jiclub.site/item/1?_t=${Date.now()}`, {
+        cache: 'no-store',
+        redirect: 'follow',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'zh-CN,zh;q=0.9',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache'
+        }
+      });
+      if (upstream.ok) {
+        const html = await upstream.text();
+        if (html.includes('<table') && html.includes('工小湖')) {
+          lastKnownShopHtml = html;
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.send(html);
+          return;
+        }
+      }
+    } catch {
+      // fall through to memory / static snapshot fallback
+    }
+
+    if (lastKnownShopHtml) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(lastKnownShopHtml);
+      return;
+    }
+
+    try {
+      const staticPath = path.join(__dirname, 'public', 'shop-item.html');
+      if (fs.existsSync(staticPath)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(fs.readFileSync(staticPath, 'utf8'));
+        return;
+      }
+    } catch {
+      // ignore
+    }
+
+    res.status(502).json({ ok: false, error: 'Failed to fetch live shop item' });
+  });
+
   // 2. Dynamic /content.json and /api/content (merges live GitHub Releases + terms.md + privacy.md)
   const handleContentJson = async (_req: express.Request, res: express.Response) => {
     const releases = await getLiveGitHubReleases();

@@ -751,73 +751,9 @@ const ECOSYSTEM_PLATFORMS = [
   }
 ];
 
-const BLOG_BASE_URL = 'https://blog.jiclub.site';
-const BLOG_ATOM_URL = `${BLOG_BASE_URL}/atom.xml`;
-
-interface LiveBlogPost {
-  title: string;
-  desc: string;
-  cover: string;
-  url: string;
-  tag: string;
-  metaText: string;
-}
-
-interface LiveBlogProfile {
-  title: string;
-  subtitle: string;
-  avatar: string;
-  fallbackIcon: string;
-  totalWords: string;
-}
-
-const INITIAL_BLOG_PROFILE: LiveBlogProfile = {
-  title: 'Cталин博客',
-  subtitle: '未觉池塘春草梦，阶前梧叶已秋声',
-  avatar: 'https://q2.qlogo.cn/headimg_dl?dst_uin=1545433540&spec=640',
-  fallbackIcon: 'https://m4.publicimg.browser.qq.com/publicimg/nav/qbtool/qbtool-latest.png',
-  totalWords: '约 10 万字'
-};
-
-function sanitizeBlogText(text: string): string {
+function sanitizeText(text: string): string {
   return text.replace(/免扫码/g, '快速').trim();
 }
-
-function formatAtomDate(isoStr: string): string {
-  if (!isoStr) return '';
-  const d = new Date(isoStr);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`;
-}
-
-const INITIAL_BLOG_POSTS: LiveBlogPost[] = [
-  {
-    title: '头歌（EduCoder）实验实训 · 全链路功能图文深度导览',
-    desc: '本文围绕头歌（EduCoder）实验实训平台，以真实操作界面全量截图为主线，系统梳理抽屉式移动代码终端、8,930+ 动手实训项目、顶尖高校开放课、AI 伴学助教与云端容器沙箱评测的核心工作流。',
-    cover: 'https://gxh-1340262676.cos.ap-guangzhou.myqcloud.com/blog/educoder/01_code_drawer.png',
-    url: 'https://blog.jiclub.site/posts/educoder-guide/',
-    tag: '实践教学',
-    metaText: '2.2k字 · 7分钟'
-  },
-  {
-    title: '雨课堂智慧教学助手 · 全流程图文导览与核心能力解析',
-    desc: '本文以真实手机截图为主线，系统介绍雨课堂助手从开课自动感知、快速进班、百页课件丝滑预览与下载、随堂习题独立分栏，到超时补交与 AI 智能辅助的完整闭环体验。',
-    cover: 'https://gxh-1340262676.cos.ap-guangzhou.myqcloud.com/blog/yuketang/02_home_live_class.png',
-    url: 'https://blog.jiclub.site/posts/yuketang-guide/',
-    tag: '智慧教学',
-    metaText: '2.1k字 · 7分钟'
-  },
-  {
-    title: '从零打造高颜值 VuePress 个人博客：Hope 主题深度定制与自动化部署实战',
-    desc: '记录基于 VuePress Theme Hope 搭建个人知识库的全过程：涵盖毛玻璃质感 UI 定制、暗黑模式适配、Markdown 增强语法以及 GitHub Actions 自动构建发布流水线。',
-    cover: 'https://m4.publicimg.browser.qq.com/publicimg/nav/qbtool/qbtool-latest.png',
-    url: 'https://blog.jiclub.site/posts/vuepress-theme-hope-guide/',
-    tag: '前端工程',
-    metaText: '568字 · 2分钟'
-  }
-];
 
 interface ShopCompareRow {
   feature: string;
@@ -907,7 +843,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
     if (!table) return null;
 
     const ths = Array.from(table.querySelectorAll('thead th')).map((th) =>
-      sanitizeBlogText(th.textContent || '')
+      sanitizeText(th.textContent || '')
     );
     const basicTitle = ths[1] || '基础用户';
     const proTitle = ths[2] || '工小湖 Pro';
@@ -916,7 +852,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
     const rows: ShopCompareRow[] = [];
     for (const tr of trs) {
       const tds = Array.from(tr.querySelectorAll('td')).map((td) =>
-        sanitizeBlogText(td.textContent || '')
+        sanitizeText(td.textContent || '')
       );
       if (tds.length >= 3 && tds[0]) {
         rows.push({
@@ -934,7 +870,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
     let proDesc = '';
     const allPs = Array.from(richRoot.querySelectorAll('p'));
     for (const p of allPs) {
-      const txt = sanitizeBlogText(p.textContent || '');
+      const txt = sanitizeText(p.textContent || '');
       if (txt.startsWith('基础用户：') || txt.startsWith('基础用户:')) {
         basicDesc = txt.replace(/^基础用户[：:]\s*/, '');
       } else if (txt.startsWith('工小湖 Pro：') || txt.startsWith('工小湖 Pro:')) {
@@ -955,7 +891,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
     if (refUl && refUl.tagName.toLowerCase() === 'ul') {
       const lis = Array.from(refUl.querySelectorAll('li'));
       for (const li of lis) {
-        const rawText = sanitizeBlogText(li.textContent || '');
+        const rawText = sanitizeText(li.textContent || '');
         const codeEl = li.querySelector('code');
         if (codeEl?.textContent) {
           signInLadder = codeEl.textContent
@@ -964,7 +900,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
             .filter(Boolean);
         }
         const strongs = Array.from(li.querySelectorAll('strong')).map((s) =>
-          sanitizeBlogText(s.textContent || '')
+          sanitizeText(s.textContent || '')
         );
         const headingStrong = strongs[0] || '';
         const bodyText = rawText
@@ -994,7 +930,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
       const bonusTrs = Array.from(tables[1].querySelectorAll('tbody tr'));
       for (const tr of bonusTrs) {
         const tds = Array.from(tr.querySelectorAll('td')).map((td) =>
-          sanitizeBlogText(td.textContent || '')
+          sanitizeText(td.textContent || '')
         );
         if (tds.length >= 2 && tds[0] && tds[1]) {
           rechargeBonuses.push({ amount: tds[0], bonus: tds[1] });
@@ -1015,14 +951,14 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
     // Add 课堂参考使用规则 to FAQs first if parsed
     if (referenceRules.length > 0) {
       faqs.push({
-        question: refRuleH3 ? sanitizeBlogText(refRuleH3.textContent || '') : '课堂参考使用规则',
+        question: refRuleH3 ? sanitizeText(refRuleH3.textContent || '') : '课堂参考使用规则',
         answerLines: referenceRules.map((r) => `${r.title}：${r.desc}`)
       });
     }
 
     const h2List = Array.from(richRoot.querySelectorAll('h2'));
     for (const h2 of h2List) {
-      const rawH2 = sanitizeBlogText(h2.textContent || '');
+      const rawH2 = sanitizeText(h2.textContent || '');
       const cleanTitle = rawH2.replace(/^[一二三四五六七八九十]+[、.．]\s*/, '').trim();
 
       const sectionLines: string[] = [];
@@ -1039,7 +975,7 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
         }
 
         if (tag === 'p') {
-          const pTxt = sanitizeBlogText(sibling.textContent || '');
+          const pTxt = sanitizeText(sibling.textContent || '');
           if (pTxt) {
             sectionLines.push(pTxt);
             if (rawH2.includes('注册') && (pTxt.includes('免费') || pTxt.includes('🎁'))) {
@@ -1054,12 +990,12 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
         } else if (tag === 'ul' || tag === 'ol') {
           const lis = Array.from(sibling.querySelectorAll('li'));
           for (const li of lis) {
-            const liTxt = sanitizeBlogText(li.textContent || '');
+            const liTxt = sanitizeText(li.textContent || '');
             if (liTxt) {
               sectionLines.push(liTxt);
             }
             if (rawH2.includes('推广')) {
-              const st = sanitizeBlogText(li.querySelector('strong')?.textContent || '');
+              const st = sanitizeText(li.querySelector('strong')?.textContent || '');
               const desc = liTxt.replace(new RegExp(`^${st}[：:]?\\s*`), '').trim();
               if (st || desc) {
                 referralPerks.push({ title: st, desc });
@@ -1115,20 +1051,20 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
       try {
         const itemJson = JSON.parse(varMatch[1]);
         if (itemJson?.name) {
-          planName = sanitizeBlogText(String(itemJson.name));
+          planName = sanitizeText(String(itemJson.name));
         }
         const categoryObj = itemJson?.config?.category || {};
         const durationObj = itemJson?.config?.duration || {};
         const descObj = itemJson?.config?.description || {};
         const descEntries = Object.entries(descObj).map(([k, v]) => ({
           key: String(k),
-          val: sanitizeBlogText(String(v))
+          val: sanitizeText(String(v))
         }));
 
         if (categoryObj && typeof categoryObj === 'object') {
           const catEntries = Object.entries(categoryObj);
           catEntries.forEach(([k, v], idx) => {
-            const skuName = sanitizeBlogText(String(k));
+            const skuName = sanitizeText(String(k));
             const rawNum = String(v).trim();
             const dur =
               durationObj[k] ||
@@ -1191,115 +1127,6 @@ function parseLiveShopComparisonHtml(htmlText: string): ShopComparePlanData | nu
   }
 }
 
-function parseLiveBlogAtomAndHtml(
-  xmlText: string,
-  homeHtml?: string
-): { profile: LiveBlogProfile; posts: LiveBlogPost[] } | null {
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlText, 'text/xml');
-    const feedEl = doc.querySelector('feed');
-    if (!feedEl) return null;
-
-    const rawTitle = feedEl.querySelector(':scope > title')?.textContent?.trim() || 'Cталин博客';
-    const rawSubtitle =
-      feedEl.querySelector(':scope > subtitle')?.textContent?.trim() ||
-      '未觉池塘春草梦，阶前梧叶已秋声';
-    const rawLogo =
-      feedEl.querySelector(':scope > logo')?.textContent?.trim() ||
-      'https://q2.qlogo.cn/headimg_dl?dst_uin=1545433540&spec=640';
-    const highResAvatar = rawLogo.replace(/spec=100\b/, 'spec=640');
-    const rawIcon =
-      feedEl.querySelector(':scope > icon')?.textContent?.trim() ||
-      'https://m4.publicimg.browser.qq.com/publicimg/nav/qbtool/qbtool-latest.png';
-
-    let totalWords = '约 10 万字';
-    const wordStatsMap = new Map<string, string>();
-
-    if (homeHtml) {
-      const totalMatch = homeHtml.match(/总字数<\/dt><dd[^>]*>([^<]+)<\/dd>/i);
-      if (totalMatch?.[1]) {
-        totalWords = totalMatch[1].trim().endsWith('字')
-          ? totalMatch[1].trim()
-          : `${totalMatch[1].trim()}字`;
-      }
-
-      const cardRegex =
-        /<a[^>]+href=["']([^"']+)["'][^>]*class=["'][^"']*article-card[^"']*["'][\s\S]*?<\/article>\s*(?:<!--\]-->)?\s*<\/a>/gi;
-      let match: RegExpExecArray | null;
-      while ((match = cardRegex.exec(homeHtml)) !== null) {
-        const href = match[1];
-        const block = match[0];
-        const wordsM = block.match(/class=["']article-words["'][^>]*>[\s\S]*?<\/span>\s*([^<]+)<\/span>/i);
-        const timeM = block.match(
-          /class=["']article-reading-time["'][^>]*>[\s\S]*?<\/span>\s*([^<]+)<\/span>/i
-        );
-        const parts = [wordsM?.[1]?.trim(), timeM?.[1]?.trim()].filter(Boolean);
-        if (href && parts.length > 0) {
-          wordStatsMap.set(href, parts.join(' · '));
-        }
-      }
-    }
-
-    const entries = Array.from(feedEl.querySelectorAll('entry'));
-    const posts: LiveBlogPost[] = [];
-
-    for (const entry of entries) {
-      const title = sanitizeBlogText(entry.querySelector('title')?.textContent || '');
-      const idUrl = entry.querySelector('id')?.textContent?.trim() || '';
-      const linkHref = entry.querySelector('link')?.getAttribute('href')?.trim() || idUrl;
-      const url = linkHref.startsWith('http')
-        ? linkHref
-        : `${BLOG_BASE_URL}${linkHref.startsWith('/') ? '' : '/'}${linkHref}`;
-      const summary = sanitizeBlogText(entry.querySelector('summary')?.textContent || '');
-      const category =
-        entry.querySelector('category')?.getAttribute('term')?.trim() || '开发者手记';
-      const contentHtml = entry.querySelector('content')?.textContent || '';
-      const imgMatch = contentHtml.match(/<img[^>]+src=["']([^"']+)["']/i);
-      const cover = imgMatch?.[1]?.trim() || rawIcon;
-      const published =
-        entry.querySelector('published')?.textContent?.trim() ||
-        entry.querySelector('updated')?.textContent?.trim() ||
-        '';
-
-      let pathname = '';
-      try {
-        pathname = new URL(url).pathname;
-      } catch {
-        // ignore
-      }
-
-      const liveMeta =
-        (pathname && wordStatsMap.get(pathname)) || formatAtomDate(published) || '最新文章';
-
-      if (title && url) {
-        posts.push({
-          title,
-          desc: summary,
-          cover,
-          url,
-          tag: category,
-          metaText: liveMeta
-        });
-      }
-    }
-
-    if (posts.length === 0) return null;
-
-    return {
-      profile: {
-        title: rawTitle,
-        subtitle: rawSubtitle,
-        avatar: highResAvatar,
-        fallbackIcon: rawIcon,
-        totalWords
-      },
-      posts: posts.slice(0, 3)
-    };
-  } catch {
-    return null;
-  }
-}
 
 function GitHubStarIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -1359,9 +1186,6 @@ function AppContent() {
   const [releaseLogs, setReleaseLogs] = useState<ReleaseLogItem[]>(FALLBACK_RELEASE_LOGS);
   const [isSyncingReleases, setIsSyncingReleases] = useState(false);
 
-  // Real-time Crawled Developer Blog state (from https://blog.jiclub.site/atom.xml & home HTML)
-  const [blogProfile, setBlogProfile] = useState<LiveBlogProfile>(INITIAL_BLOG_PROFILE);
-  const [blogPosts, setBlogPosts] = useState<LiveBlogPost[]>(INITIAL_BLOG_POSTS);
 
   // Real-time Crawled Product Plan Comparison state (100% live parsed from https://shop.jiclub.site/item/1)
   const [shopCompareData, setShopCompareData] = useState<ShopComparePlanData>(
@@ -1371,99 +1195,63 @@ function AppContent() {
 
   const syncShopPlanFromRemote = useCallback(async () => {
     const bust = Date.now();
-    const shopEndpoints = [
-      `/api/shop-item?_t=${bust}`,
+
+    const fetchAndParseShopHtml = async (
+      endpoint: string,
+      timeoutMs = 6000
+    ): Promise<ShopComparePlanData | null> => {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(endpoint, {
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (!res.ok) return null;
+        const html = await res.text();
+        if (html.includes('<table') && html.includes('工小湖') && html.includes('setVar("_var_item"')) {
+          return parseLiveShopComparisonHtml(html);
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    };
+
+    // 1. Primary: Live server / Cloudflare Pages / EdgeOne Pages / Vite proxy (/api/shop-item)
+    const liveProxyParsed = await fetchAndParseShopHtml(`/api/shop-item?_t=${bust}`, 7000);
+    if (liveProxyParsed) {
+      setShopCompareData(liveProxyParsed);
+      return;
+    }
+
+    // 2. If deployed on pure static hosting without /api/shop-item, show live build-synced snapshot immediately while attempting live refresh
+    const snapshotParsed = await fetchAndParseShopHtml(`/shop-item.html?_t=${bust}`, 4000);
+    if (snapshotParsed) {
+      setShopCompareData(snapshotParsed);
+    }
+
+    // 3. Background live fallback via direct origin or public CORS relays
+    const fallbackEndpoints = [
       `${PRO_SHOP_URL}?_t=${bust}`,
       `https://api.allorigins.win/raw?url=${encodeURIComponent(PRO_SHOP_URL)}&_t=${bust}`,
       `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(PRO_SHOP_URL)}`
     ];
 
-    for (const endpoint of shopEndpoints) {
-      try {
-        const res = await fetch(endpoint, { cache: 'no-store' });
-        if (res.ok) {
-          const html = await res.text();
-          if (html.includes('<table') && html.includes('工小湖')) {
-            const parsed = parseLiveShopComparisonHtml(html);
-            if (parsed) {
-              setShopCompareData(parsed);
-              break;
-            }
-          }
-        }
-      } catch {
-        // try next endpoint
+    for (const endpoint of fallbackEndpoints) {
+      const parsed = await fetchAndParseShopHtml(endpoint, 5500);
+      if (parsed) {
+        setShopCompareData(parsed);
+        break;
       }
-    }
-  }, []);
-
-  const syncBlogFromRemote = useCallback(async () => {
-    const bust = Date.now();
-    try {
-      let xmlText = '';
-      let homeHtml = '';
-
-      // 1. Fetch live Atom XML via Vite/Edge proxy, direct origin, or CORS gateways
-      const atomEndpoints = [
-        `/api/blog-atom?_t=${bust}`,
-        `${BLOG_ATOM_URL}?_t=${bust}`,
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(BLOG_ATOM_URL)}&_t=${bust}`,
-        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(BLOG_ATOM_URL)}`
-      ];
-
-      for (const endpoint of atomEndpoints) {
-        try {
-          const res = await fetch(endpoint, { cache: 'no-store' });
-          if (res.ok) {
-            const text = await res.text();
-            if (text.includes('<feed') && text.includes('<entry>')) {
-              xmlText = text;
-              break;
-            }
-          }
-        } catch {
-          // try next endpoint
-        }
-      }
-
-      // 2. Also fetch live homepage HTML for word count & reading time stats
-      const homeEndpoints = [
-        `/api/blog-home?_t=${bust}`,
-        `${BLOG_BASE_URL}/?_t=${bust}`,
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(BLOG_BASE_URL)}&_t=${bust}`
-      ];
-
-      for (const endpoint of homeEndpoints) {
-        try {
-          const res = await fetch(endpoint, { cache: 'no-store' });
-          if (res.ok) {
-            const text = await res.text();
-            if (text.includes('article-card') || text.includes('Cталин博客')) {
-              homeHtml = text;
-              break;
-            }
-          }
-        } catch {
-          // ignore
-        }
-      }
-
-      if (xmlText) {
-        const parsed = parseLiveBlogAtomAndHtml(xmlText, homeHtml);
-        if (parsed) {
-          setBlogProfile(parsed.profile);
-          setBlogPosts(parsed.posts);
-        }
-      }
-    } catch {
-      // keep initial posts on offline error
     }
   }, []);
 
   useEffect(() => {
-    void syncBlogFromRemote();
     void syncShopPlanFromRemote();
-  }, [syncBlogFromRemote, syncShopPlanFromRemote]);
+  }, [syncShopPlanFromRemote]);
 
   const syncReleasesFromGitHub = useCallback(async () => {
     setIsSyncingReleases(true);
@@ -3488,13 +3276,6 @@ function AppContent() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => scrollToSection('section-developer-blog')}
-                    className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    博客
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => scrollToSection('section-acknowledgement')}
                     className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
                   >
@@ -3555,16 +3336,6 @@ function AppContent() {
                     type="button"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      scrollToSection('section-developer-blog');
-                    }}
-                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
-                  >
-                    开发者博客
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
                       scrollToSection('section-acknowledgement');
                     }}
                     className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
@@ -3577,7 +3348,7 @@ function AppContent() {
                       setMobileMenuOpen(false);
                       openReleasesPage();
                     }}
-                    className="col-span-2 px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-xl bg-[#F4F2ED] hover:bg-[#EAE6DC] text-left cursor-pointer"
                   >
                     更新日志
                   </button>
@@ -4432,115 +4203,7 @@ function AppContent() {
             </section>
           </div>
 
-          {/* 4. 开发者与技术博客 (Real-time crawled from blog.jiclub.site/atom.xml) */}
-          <div className="w-full px-2.5 sm:px-5 md:px-7 pt-4 sm:pt-6">
-            <section
-              id="section-developer-blog"
-              className="w-full max-w-[1240px] mx-auto rounded-[24px] sm:rounded-[34px] bg-white border border-black/[0.06] py-7 sm:py-10 px-4 sm:px-8 md:px-10"
-            >
-              {/* Author Profile Bar (Live Crawled from blog.jiclub.site) */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-black/[0.06]">
-                <a
-                  href={BLOG_BASE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-center gap-3.5 sm:gap-4 min-w-0"
-                >
-                  <div className="relative shrink-0">
-                    <img
-                      src={blogProfile.avatar}
-                      onError={(e) => {
-                        if (e.currentTarget.src !== blogProfile.fallbackIcon) {
-                          e.currentTarget.src = blogProfile.fallbackIcon;
-                        }
-                      }}
-                      alt={blogProfile.title}
-                      referrerPolicy="no-referrer"
-                      className="w-13 h-13 sm:w-15 sm:h-15 rounded-full object-cover border border-black/[0.08] shadow-xs group-hover:scale-105 transition-transform"
-                    />
-                    <span
-                      title="Cталин"
-                      className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-black/[0.08] shadow-2xs flex items-center justify-center text-[11px]"
-                    >
-                      🦌
-                    </span>
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="font-craft-serif text-[20px] sm:text-[26px] font-medium tracking-tight text-[#111215] group-hover:text-[#0066CC] transition-colors">
-                        {blogProfile.title}
-                      </h2>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F6F5F1] border border-black/[0.06] text-[11.5px] font-medium text-[#5E5E63] whitespace-nowrap">
-                        近期动态
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[13px] sm:text-[14px] text-[#6E6E73] truncate">
-                      {blogProfile.subtitle}
-                    </p>
-                  </div>
-                </a>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={BLOG_BASE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F6F5F1] hover:bg-[#ECEAE3] border border-black/[0.07] text-[13px] font-semibold text-[#141416] transition-colors whitespace-nowrap"
-                  >
-                    <span>访问开发者博客</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-[#6E6E73]" />
-                  </a>
-                </div>
-              </div>
-
-              {/* Author Recent Articles */}
-              <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-                {blogPosts.map((post) => (
-                  <a
-                    key={post.url}
-                    href={post.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group rounded-[22px] bg-[#F6F5F1] hover:bg-[#EFECE4] border border-black/[0.05] overflow-hidden flex flex-col justify-between transition-all"
-                  >
-                    <div>
-                      <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#E5E4DF]">
-                        <img
-                          src={post.cover}
-                          alt={post.title}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                        />
-                        <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-md text-white text-[11px] font-semibold">
-                          {post.tag}
-                        </span>
-                      </div>
-
-                      <div className="p-4 sm:p-5 pb-3">
-                        <h3 className="text-[15.5px] sm:text-[16.5px] font-bold text-[#141416] group-hover:text-[#0066CC] transition-colors leading-snug line-clamp-2">
-                          {post.title}
-                        </h3>
-                        <p className="mt-2 text-[12.5px] text-[#5E5E63] leading-relaxed line-clamp-2">
-                          {post.desc}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="px-4 sm:px-5 pb-4 pt-2 flex items-center justify-between text-[11.5px] text-[#86868B] font-mono">
-                      <span>{post.metaText}</span>
-                      <span className="inline-flex items-center gap-0.5 text-[#141416] font-sans font-semibold group-hover:translate-x-0.5 transition-transform">
-                        <span>阅读全文</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </section>
-          </div>
-
-          {/* 5. 生态致谢与支持平台 */}
+          {/* 4. 生态致谢与支持平台 */}
           <div className="w-full px-2.5 sm:px-5 md:px-7 pt-4 sm:pt-6">
             <section
               id="section-acknowledgement"
@@ -4598,15 +4261,6 @@ function AppContent() {
             <div className="max-w-[1240px] mx-auto pt-4 border-t border-black/[0.08] flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[12px] text-[#6E6E73]">
               <span>© 2026 Cталин · 湘ICP备2025137878号</span>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <a
-                  href="https://blog.jiclub.site"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#141416] transition-colors whitespace-nowrap"
-                >
-                  开发者博客
-                </a>
-                <span className="text-[#C7C5BE]">·</span>
                 <button
                   type="button"
                   onClick={openReleasesPage}

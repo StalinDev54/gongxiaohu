@@ -18,16 +18,6 @@ export default defineConfig(() => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       proxy: {
-        '/api/blog-atom': {
-          target: 'https://blog.jiclub.site',
-          changeOrigin: true,
-          rewrite: () => '/atom.xml',
-        },
-        '/api/blog-home': {
-          target: 'https://blog.jiclub.site',
-          changeOrigin: true,
-          rewrite: () => '/',
-        },
         '/api/shop-item': {
           target: 'https://shop.jiclub.site',
           changeOrigin: true,
