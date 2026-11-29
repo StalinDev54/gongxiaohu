@@ -958,10 +958,26 @@ function AppContent() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxState]);
 
-  // 60fps Mouse-Hover Left/Right Proportional Auto-Scroll Engine
+  // 60fps Mouse-Hover Left/Right Proportional Auto-Scroll Engine (Desktop Fine-Pointer Only)
   const hoverAutoScrollElRef = useRef<HTMLDivElement | null>(null);
   const hoverAutoScrollSpeedRef = useRef<number>(0);
   const hoverRafRef = useRef<number | null>(null);
+  const lastTouchTimestampRef = useRef<number>(0);
+
+  // Mobile Touch Directional Axis Lock (prevents vertical page scrolling from moving horizontal carousels)
+  const touchAxisLockRef = useRef<{
+    el: HTMLDivElement | null;
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    lockedAxis: 'x' | 'y' | null;
+  }>({
+    el: null,
+    startX: 0,
+    startY: 0,
+    startScrollLeft: 0,
+    lockedAxis: null
+  });
 
   const stopHoverAutoScroll = useCallback(() => {
     hoverAutoScrollSpeedRef.current = 0;
@@ -995,8 +1011,56 @@ function AppContent() {
     };
   }, []);
 
+  const isFineDesktopPointer = () => {
+    if (Date.now() - lastTouchTimestampRef.current < 1800) return false;
+    if (typeof window === 'undefined') return false;
+    if (window.innerWidth < 768) return false;
+    return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  };
+
+  const handleCarouselTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    lastTouchTimestampRef.current = Date.now();
+    stopHoverAutoScroll();
+    const t = e.touches[0];
+    if (!t) return;
+    const el = e.currentTarget;
+    touchAxisLockRef.current = {
+      el,
+      startX: t.clientX,
+      startY: t.clientY,
+      startScrollLeft: el.scrollLeft,
+      lockedAxis: null
+    };
+  };
+
+  const handleCarouselTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    lastTouchTimestampRef.current = Date.now();
+    const state = touchAxisLockRef.current;
+    const t = e.touches[0];
+    if (!t || state.el !== e.currentTarget) return;
+
+    const dx = Math.abs(t.clientX - state.startX);
+    const dy = Math.abs(t.clientY - state.startY);
+
+    if (state.lockedAxis === null && (dx > 4 || dy > 4)) {
+      // Lock to vertical ('y') unless horizontal movement is clearly dominant (dx > dy * 1.25)
+      state.lockedAxis = dx > dy * 1.25 ? 'x' : 'y';
+    }
+
+    if (state.lockedAxis === 'y') {
+      // Keep horizontal scroll completely frozen while user scrolls the page vertically
+      e.currentTarget.scrollLeft = state.startScrollLeft;
+    }
+  };
+
+  const handleCarouselTouchEnd = () => {
+    lastTouchTimestampRef.current = Date.now();
+    touchAxisLockRef.current.el = null;
+    touchAxisLockRef.current.lockedAxis = null;
+  };
+
   const handleCarouselMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !isFineDesktopPointer()) return;
     stopHoverAutoScroll();
     const el = e.currentTarget;
     activeDragElRef.current = el;
@@ -1007,6 +1071,10 @@ function AppContent() {
   };
 
   const handleCarouselMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isFineDesktopPointer()) {
+      stopHoverAutoScroll();
+      return;
+    }
     const el = e.currentTarget;
     if (isDragging && activeDragElRef.current === el) {
       e.preventDefault();
@@ -1017,7 +1085,7 @@ function AppContent() {
       return;
     }
 
-    // Automatic proportional left/right glide based on horizontal mouse position
+    // Automatic proportional left/right glide based on horizontal mouse position (Desktop Only)
     if (el.scrollWidth <= el.clientWidth) {
       stopHoverAutoScroll();
       return;
@@ -2231,25 +2299,26 @@ function AppContent() {
 
               <div
                 ref={educoderScrollRef}
+                onTouchStart={handleCarouselTouchStart}
+                onTouchMove={handleCarouselTouchMove}
+                onTouchEnd={handleCarouselTouchEnd}
+                onTouchCancel={handleCarouselTouchEnd}
                 onMouseDown={handleCarouselMouseDown}
                 onMouseMove={handleCarouselMouseMove}
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
-                  isDragging
-                    ? 'cursor-grabbing'
-                    : 'cursor-grab snap-x snap-mandatory sm:snap-none'
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto overscroll-x-contain pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
+                  isDragging ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
               >
                 {EDUCODER_GALLERY.map((shot, idx) => (
                   <motion.div
                     key={shot.id}
-                    initial={{ opacity: 0, y: 24, scale: 0.95 }}
-                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    initial={{ opacity: 0, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, margin: '-20px' }}
                     whileHover={{ y: -7, scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
                     transition={{
                       type: 'spring',
                       stiffness: 320,
@@ -2264,7 +2333,7 @@ function AppContent() {
                         });
                       }
                     }}
-                    className="snap-start shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
+                    className="shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
                   >
                     <div className="relative rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
                       <img
@@ -2325,25 +2394,26 @@ function AppContent() {
 
               <div
                 ref={yuketangScrollRef}
+                onTouchStart={handleCarouselTouchStart}
+                onTouchMove={handleCarouselTouchMove}
+                onTouchEnd={handleCarouselTouchEnd}
+                onTouchCancel={handleCarouselTouchEnd}
                 onMouseDown={handleCarouselMouseDown}
                 onMouseMove={handleCarouselMouseMove}
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
-                  isDragging
-                    ? 'cursor-grabbing'
-                    : 'cursor-grab snap-x snap-mandatory sm:snap-none'
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-3.5 sm:gap-6 overflow-x-auto overscroll-x-contain pt-2 pb-3 pr-8 sm:pr-24 no-scrollbar select-none ${
+                  isDragging ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
               >
                 {YUKETANG_GALLERY.map((shot, idx) => (
                   <motion.div
                     key={shot.id}
-                    initial={{ opacity: 0, y: 24, scale: 0.95 }}
-                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    initial={{ opacity: 0, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, margin: '-20px' }}
                     whileHover={{ y: -7, scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
                     transition={{
                       type: 'spring',
                       stiffness: 320,
@@ -2358,7 +2428,7 @@ function AppContent() {
                         });
                       }
                     }}
-                    className="snap-start shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
+                    className="shrink-0 w-[186px] sm:w-[236px] md:w-[252px] flex flex-col cursor-pointer group"
                   >
                     <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-white border border-black/[0.08] shadow-2xs group-hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.16)] transition-shadow">
                       <img
@@ -2828,15 +2898,19 @@ function AppContent() {
 
             <div
               ref={scrollRef}
+              onTouchStart={handleCarouselTouchStart}
+              onTouchMove={handleCarouselTouchMove}
+              onTouchEnd={handleCarouselTouchEnd}
+              onTouchCancel={handleCarouselTouchEnd}
               onMouseDown={handleCarouselMouseDown}
               onMouseMove={handleCarouselMouseMove}
               onMouseUp={handleCarouselMouseUpOrLeave}
               onMouseLeave={handleCarouselMouseUpOrLeave}
               style={{ WebkitOverflowScrolling: 'touch' }}
-              className={`flex md:grid md:grid-cols-6 items-start gap-3 sm:gap-3.5 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar select-none ${
+              className={`flex md:grid md:grid-cols-6 items-start gap-3 sm:gap-3.5 overflow-x-auto overscroll-x-contain md:overflow-visible pb-2 md:pb-0 no-scrollbar select-none ${
                 isDragging
                   ? 'cursor-grabbing'
-                  : 'cursor-grab md:cursor-pointer snap-x snap-mandatory sm:snap-none'
+                  : 'cursor-grab md:cursor-pointer'
               }`}
             >
               {SCREENSHOTS.map((shot, idx) => (
@@ -2850,7 +2924,7 @@ function AppContent() {
                       });
                     }
                   }}
-                  className="snap-start shrink-0 w-[196px] sm:w-[210px] md:w-full flex flex-col cursor-pointer group"
+                  className="shrink-0 w-[196px] sm:w-[210px] md:w-full flex flex-col cursor-pointer group"
                 >
                   <div className="rounded-[18px] lg:rounded-[22px] overflow-hidden border border-black/[0.08] bg-[#F2F2F7] shadow-2xs group-hover:opacity-95 transition-opacity">
                     <img
