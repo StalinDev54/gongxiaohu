@@ -40,9 +40,25 @@ const PRO_SHOP_URL = 'https://shop.jiclub.site/item/1';
 const SHOP_REGISTER_URL = 'https://shop.jiclub.site/user/authentication/register';
 const SHOP_LOGIN_URL = 'https://shop.jiclub.site/user/authentication/login';
 const SHOP_PROMOTE_URL = 'https://shop.jiclub.site/user/agent/promote';
+const SHOP_SESSION_API = 'https://shop.jiclub.site/api/gongxiaohu/shopSession';
+const SHOP_LOGOUT_API = 'https://shop.jiclub.site/api/gongxiaohu/shopLogout';
 const SHOP_CHANNEL_IMAGE_URL =
   'https://wework.qpic.cn/wwpic3az/293176_jW9PC57HTTWfUfS_1791909756/0';
 const RELEASES_CACHE_KEY = 'gxh_github_releases_cache_v1';
+
+interface ShopUser {
+  id: number;
+  username: string;
+  email: string;
+  avatar: string;
+  balance: string;
+  coin: string;
+  integral: number;
+  group_name: string;
+  share_url: string;
+  promote_url: string;
+  dashboard_url: string;
+}
 
 interface ScreenshotItem {
   id: string;
@@ -1263,6 +1279,66 @@ function AppContent() {
   );
   const [openPlanFaqIdx, setOpenPlanFaqIdx] = useState<number | null>(0);
 
+  // Cross-subdomain Shop SSO state (.jiclub.site shared USER_SESSION cookie)
+  const [shopUser, setShopUser] = useState<ShopUser | null>(null);
+  const [shopAuthLoading, setShopAuthLoading] = useState(true);
+  const [copiedPromoUrl, setCopiedPromoUrl] = useState(false);
+
+  const fetchShopSession = useCallback(async () => {
+    setShopAuthLoading(true);
+    try {
+      const res = await fetch(SHOP_SESSION_API, {
+        method: 'GET',
+        credentials: 'include'
+      });
+      const json = await res.json();
+      if (json?.code === 200 && json?.data?.logged_in && json?.data?.user) {
+        setShopUser(json.data.user as ShopUser);
+      } else {
+        setShopUser(null);
+      }
+    } catch {
+      setShopUser(null);
+    } finally {
+      setShopAuthLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchShopSession();
+    const onFocus = () => {
+      void fetchShopSession();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [fetchShopSession]);
+
+  const buildShopAuthUrl = (baseUrl: string) =>
+    `${baseUrl}?goto=${encodeURIComponent(window.location.href)}`;
+
+  const handleShopLogin = () => {
+    window.location.href = buildShopAuthUrl(SHOP_LOGIN_URL);
+  };
+
+  const handleShopRegister = () => {
+    window.location.href = buildShopAuthUrl(SHOP_REGISTER_URL);
+  };
+
+  const handleShopLogout = async () => {
+    await fetch(SHOP_LOGOUT_API, {
+      method: 'POST',
+      credentials: 'include'
+    }).catch(() => {});
+    setShopUser(null);
+  };
+
+  const handleCopyShopShareUrl = () => {
+    const targetUrl = shopUser?.share_url || shopUser?.promote_url || SHOP_PROMOTE_URL;
+    navigator.clipboard?.writeText(targetUrl);
+    setCopiedPromoUrl(true);
+    window.setTimeout(() => setCopiedPromoUrl(false), 2000);
+  };
+
   const syncShopPlanFromRemote = useCallback(async () => {
     const bust = Date.now();
 
@@ -1482,6 +1558,7 @@ function AppContent() {
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
     void syncShopPlanFromRemote();
+    void fetchShopSession();
   };
 
   const openLandingPage = () => {
@@ -2496,28 +2573,63 @@ function AppContent() {
               </nav>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {shopUser ? (
+                  <>
+                    <a
+                      href={shopUser.dashboard_url || SHOP_PROMOTE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`${shopUser.username} (${shopUser.group_name || '会员'}) · 余额 ¥${shopUser.balance}`}
+                      className="px-2.5 sm:px-3 py-1 rounded-full bg-[#F4F2ED] hover:bg-[#EAE6DC] text-[#141416] text-[12px] sm:text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors max-w-[148px] sm:max-w-[200px]"
+                    >
+                      {shopUser.avatar ? (
+                        <img
+                          src={shopUser.avatar}
+                          alt={shopUser.username}
+                          referrerPolicy="no-referrer"
+                          className="w-4 h-4 rounded-full object-cover shrink-0"
+                        />
+                      ) : (
+                        <span className="w-4 h-4 rounded-full bg-[#141416] text-white text-[10px] inline-flex items-center justify-center shrink-0">
+                          {String(shopUser.username || 'U').slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="truncate">{shopUser.username}</span>
+                      <span className="hidden sm:inline text-[11px] font-mono text-[#1D9E53] shrink-0">
+                        ¥{shopUser.balance}
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleShopLogout()}
+                      className="px-2.5 py-1.5 rounded-full text-[#6E6E73] hover:text-[#141416] hover:bg-black/[0.04] text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      退出
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleShopLogin}
+                    className="px-3 sm:px-3.5 py-1.5 rounded-full bg-[#F4F2ED] hover:bg-[#EAE6DC] text-[#141416] text-[12px] sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {shopAuthLoading ? '登录' : '登录'}
+                  </button>
+                )}
                 <a
-                  href={SHOP_LOGIN_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 sm:px-3.5 py-1.5 rounded-full bg-[#F4F2ED] hover:bg-[#EAE6DC] text-[#141416] text-[12px] sm:text-[13px] font-semibold transition-colors whitespace-nowrap"
-                >
-                  登录
-                </a>
-                <a
-                  href={SHOP_PROMOTE_URL}
+                  href={PRO_SHOP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 sm:px-4 py-1.5 rounded-full bg-[#0C0C0E] hover:bg-[#232429] active:scale-95 text-white text-[12px] sm:text-[13px] font-semibold transition-all whitespace-nowrap"
                 >
-                  推广赚钱
+                  购买
                 </a>
               </div>
             </header>
           </div>
 
           <main className="w-full max-w-[1080px] mx-auto px-3 sm:px-6 md:px-8 pt-21 sm:pt-26 space-y-12 sm:space-y-18">
-            {/* ==================== 1. CRAFT.DO "比较方案。" (Exact match to image_ecbd82d0.png) ==================== */}
+            {/* ==================== 1. CRAFT.DO "比较方案。" (Clean Minimalist Table) ==================== */}
             <motion.section
               id="plan-compare-table"
               initial={{ opacity: 0, y: 22 }}
@@ -2600,45 +2712,10 @@ function AppContent() {
                     ))}
                   </div>
                 )}
-
-                {/* Bottom Action Row */}
-                <div className="mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-dashed border-black/[0.12] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                  <a
-                    href={SHOP_PROMOTE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3.5 py-2 rounded-2xl sm:rounded-full bg-[#FFF4DC] hover:bg-[#FCE8BC] text-[#8A4F0E] text-[12px] sm:text-[12.5px] font-semibold inline-flex items-center justify-between sm:justify-start gap-1.5 transition-all hover:-translate-y-0.5 leading-snug"
-                  >
-                    <span>
-                      🎁 注册成为购买会员：邀请注册与购买均可分佣赚钱 · 享1对1工单支持
-                    </span>
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                  </a>
-
-                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                    <a
-                      href={SHOP_PROMOTE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-full bg-[#F6F5F1] hover:bg-[#EAE7DF] border border-black/[0.07] text-[#141416] text-[13px] font-semibold text-center transition-all hover:-translate-y-0.5 whitespace-nowrap"
-                    >
-                      进入推广中心
-                    </a>
-                    <a
-                      href={PRO_SHOP_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 sm:flex-initial px-4 sm:px-6 py-2.5 rounded-full bg-[#111215] hover:bg-[#25262B] active:scale-95 text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1 transition-all hover:-translate-y-0.5 hover:shadow-md whitespace-nowrap"
-                    >
-                      <span>购买 {shopCompareData.proTitle}</span>
-                      <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                    </a>
-                  </div>
-                </div>
               </motion.div>
             </motion.section>
 
-            {/* ==================== 2. CRAFT.DO "价格亲民，功能强大" (100% live-crawled SKUs & Buying Member Perks) ==================== */}
+            {/* ==================== 2. CRAFT.DO "价格亲民，功能强大" (Clean Editorial Typography, Zero Emojis, No Redundant Boxes) ==================== */}
             <section
               id="plan-value-overview"
               className="max-w-[960px] mx-auto px-2 sm:px-4 pt-2 sm:pt-4"
@@ -2649,9 +2726,12 @@ function AppContent() {
                   <h2 className="font-craft-serif text-[28px] sm:text-[40px] md:text-[44px] font-medium text-[#111215] tracking-tight leading-[1.15]">
                     价格亲民，功能强大
                   </h2>
+                  <p className="mt-2.5 text-[13.5px] sm:text-[15px] text-[#5E5E63] leading-relaxed">
+                    包月日均仅 ¥0.56，相当于一顿普通快餐或洗几次衣服；单买 6 次 ¥2.88 天卡的费用即可包月整整 30 天。
+                  </p>
 
                   {/* Visual Platform & Feature Icon Row matching Craft's multi-app icon bar */}
-                  <div className="mt-6 sm:mt-8 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
+                  <div className="mt-5 sm:mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3.5">
                     <div
                       title="雨课堂智慧教学"
                       className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white border border-black/[0.08] shadow-2xs p-1.5 flex items-center justify-center"
@@ -2704,16 +2784,26 @@ function AppContent() {
 
                   {/* Live Crawled SKU Tiers & Buying Member Perks */}
                   <div className="mt-6 sm:mt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5">
-                    {shopCompareData.skus.map((sku) => (
-                      <div key={sku.name}>
-                        <div className="text-[13px] sm:text-[13.5px] font-bold text-[#141416]">
-                          {sku.name}
+                    {shopCompareData.skus.map((sku) => {
+                      const isMonthly = sku.name.includes('月');
+                      return (
+                        <div key={sku.name}>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[13px] sm:text-[13.5px] font-bold text-[#141416]">
+                              {sku.name}
+                            </span>
+                            {isMonthly && (
+                              <span className="text-[11px] font-semibold text-[#1D9E53]">
+                                推荐
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] font-mono whitespace-nowrap">
+                            {sku.price} / {sku.duration}
+                          </div>
                         </div>
-                        <div className="mt-1 text-[12.5px] sm:text-[13px] text-[#6E6E73] font-mono whitespace-nowrap">
-                          {sku.price} / {sku.duration}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
 
                     <div>
                       <div className="text-[13px] sm:text-[13.5px] font-bold text-[#141416]">
@@ -2726,7 +2816,7 @@ function AppContent() {
                   </div>
                 </div>
 
-                {/* Right 5 Cols: Real-time Crawled Price & Buying Member Benefits (Mobile-safe vertical stack) */}
+                {/* Right 5 Cols: Real-time Crawled Price & Buying Member Benefits */}
                 <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col items-start justify-between gap-5 sm:gap-6 pt-4 lg:pt-1 lg:pl-8 border-t lg:border-t-0 lg:border-l border-dashed border-black/[0.12] w-full">
                   <div>
                     <div className="text-[11.5px] sm:text-[12px] font-bold tracking-wider uppercase text-[#141416]">
@@ -2739,26 +2829,24 @@ function AppContent() {
                           : shopCompareData.skus[0]?.price || '加载中'}
                       </span>
                       <span className="text-[13px] sm:text-[14px] text-[#6E6E73] whitespace-nowrap">
-                        /月
+                        /月（日均 ¥0.56）
                       </span>
                     </div>
-                    {shopCompareData.skus.length > 0 && (
-                      <div className="mt-1.5 text-[12px] text-[#6E6E73] font-mono">
-                        {shopCompareData.skus.map((s) => `${s.name} ${s.price}`).join(' · ')}
-                      </div>
-                    )}
+                    <div className="mt-1.5 text-[12px] text-[#6E6E73]">
+                      比单买 ¥2.88 天卡立省 80%，一顿饭钱畅享 30 天
+                    </div>
                   </div>
 
                   <div>
                     <div className="text-[11.5px] sm:text-[12px] font-bold tracking-wider uppercase text-[#141416]">
-                      注册成为购买会员权益
+                      {shopUser ? `当前已登录 · ${shopUser.group_name || '购买会员'}` : '注册成为购买会员权益'}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <span className="font-craft-serif text-[20px] sm:text-[24px] font-medium text-[#111215] leading-snug">
                         推广赚钱 &amp; 工单一对一支持
                       </span>
                       <a
-                        href={SHOP_PROMOTE_URL}
+                        href={shopUser?.promote_url || SHOP_PROMOTE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[13px] sm:text-[13.5px] font-bold text-[#0066CC] hover:underline whitespace-nowrap"
@@ -2767,14 +2855,16 @@ function AppContent() {
                       </a>
                     </div>
                     <div className="mt-1 text-[12px] text-[#6E6E73]">
-                      邀请他人注册与购买均可分佣 · 享购卡折扣与 1对1 专属工单
+                      {shopUser
+                        ? `账号 ${shopUser.username} · 余额 ¥${shopUser.balance} · 硬币 ¥${shopUser.coin}`
+                        : '邀请他人注册与购买均可分佣 · 享购卡折扣与 1对1 专属工单'}
                     </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            {/* ==================== 2.5 CRAFT.DO PROMOTION CENTER FINANCIAL DASHBOARD (简洁可视化真实财务看板) ==================== */}
+            {/* ==================== 2.5 CRAFT.DO PROMOTION CENTER FINANCIAL DASHBOARD (简洁可视化真实财务看板 + 商店登录态联动) ==================== */}
             {(() => {
               const monthPriceNum =
                 parseFloat(
@@ -2815,7 +2905,11 @@ function AppContent() {
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1D9E53] opacity-75" />
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1D9E53]" />
                       </span>
-                      <span>推广中心 · 购买会员专属权益</span>
+                      <span>
+                        {shopUser
+                          ? `已连接商店账号：${shopUser.username} (${shopUser.group_name || '购买会员'})`
+                          : '推广中心 · 购买会员专属权益'}
+                      </span>
                     </div>
                     <h2 className="mt-3 font-craft-serif text-[26px] sm:text-[40px] md:text-[44px] font-medium text-[#14120E] tracking-tight leading-[1.16]">
                       邀请好友注册与购买，均可分佣赚钱
@@ -2826,7 +2920,7 @@ function AppContent() {
 
                     <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2.5">
                       <a
-                        href={SHOP_PROMOTE_URL}
+                        href={shopUser?.promote_url || SHOP_PROMOTE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="h-10 px-5 sm:px-6 rounded-full bg-[#111215] hover:bg-[#25262B] text-white text-[13px] sm:text-[13.5px] font-bold shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-95 inline-flex items-center justify-center gap-1 whitespace-nowrap"
@@ -2834,14 +2928,23 @@ function AppContent() {
                         <span>前往推广中心</span>
                         <ChevronRight className="w-4 h-4 shrink-0" />
                       </a>
-                      <a
-                        href={SHOP_REGISTER_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="h-10 px-4.5 sm:px-5 rounded-full bg-white/90 hover:bg-white text-[#141416] text-[13px] sm:text-[13.5px] font-semibold border border-black/[0.06] shadow-2xs transition-all hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center whitespace-nowrap"
-                      >
-                        注册购买会员
-                      </a>
+                      {shopUser ? (
+                        <button
+                          type="button"
+                          onClick={handleCopyShopShareUrl}
+                          className="h-10 px-4.5 sm:px-5 rounded-full bg-white/90 hover:bg-white text-[#141416] text-[13px] sm:text-[13.5px] font-semibold border border-black/[0.06] shadow-2xs transition-all hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
+                        >
+                          {copiedPromoUrl ? '已复制专属推广链接' : '复制我的推广链接'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleShopRegister}
+                          className="h-10 px-4.5 sm:px-5 rounded-full bg-white/90 hover:bg-white text-[#141416] text-[13px] sm:text-[13.5px] font-semibold border border-black/[0.06] shadow-2xs transition-all hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
+                        >
+                          注册购买会员
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -2858,12 +2961,14 @@ function AppContent() {
                         <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56] shrink-0" />
                         <span className="w-2.5 h-2.5 rounded-full bg-[#FFBD2E] shrink-0" />
                         <span className="w-2.5 h-2.5 rounded-full bg-[#27C93F] shrink-0" />
-                        <span className="ml-1 px-2.5 py-0.5 rounded-full bg-[#FFF4DC] text-[#8A4F0E] text-[11px] sm:text-[12px] font-bold whitespace-nowrap">
-                          推广收益看板
+                        <span className="ml-1 px-2.5 py-0.5 rounded-full bg-[#FFF4DC] text-[#8A4F0E] text-[11px] sm:text-[12px] font-bold truncate">
+                          {shopUser
+                            ? `${shopUser.username} · 余额 ¥${shopUser.balance}`
+                            : '推广收益看板'}
                         </span>
                       </div>
                       <a
-                        href={SHOP_PROMOTE_URL}
+                        href={shopUser?.promote_url || SHOP_PROMOTE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[12px] font-bold text-[#0066CC] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
@@ -2896,9 +3001,11 @@ function AppContent() {
                           </div>
 
                           <div className="text-right shrink-0">
-                            <div className="text-[10.5px] text-white/55">可提现余额</div>
+                            <div className="text-[10.5px] text-white/55">
+                              {shopUser ? '我的账户余额' : '可提现余额'}
+                            </div>
                             <div className="font-mono text-[14px] sm:text-[15px] font-bold text-white">
-                              ¥483.75
+                              ¥{shopUser ? shopUser.balance : '483.75'}
                             </div>
                           </div>
                         </div>
@@ -2995,10 +3102,10 @@ function AppContent() {
 
                         <div className="mt-3 pt-2.5 border-t border-black/[0.06] flex items-center justify-between text-[11.5px]">
                           <span className="text-[#5E5E63] font-medium">
-                            🛠️ 1对1工单支持 · 自购最高六折
+                            1对1工单支持 · 自购最高六折
                           </span>
                           <a
-                            href={SHOP_PROMOTE_URL}
+                            href={shopUser?.promote_url || SHOP_PROMOTE_URL}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="font-bold text-[#0066CC] hover:underline whitespace-nowrap"
