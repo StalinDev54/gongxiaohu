@@ -316,3 +316,30 @@
   font-size: 16px;
   color: #1c1c1e;
 }
+
+@keyframes gongxiaohuFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes gongxiaohuFloatDelayed {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-float-slow {
+  animation: gongxiaohuFloatSlow 5.2s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: gongxiaohuFloatDelayed 4.6s ease-in-out 1.1s infinite;
+}
+

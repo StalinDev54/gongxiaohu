@@ -1164,8 +1164,55 @@ function GitHubStarIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
+function getPathForView(view: PageView): string {
+  switch (view) {
+    case 'plans':
+      return '/plans';
+    case 'store':
+      return '/store';
+    case 'releases':
+      return '/releases';
+    case 'terms':
+      return '/terms';
+    case 'privacy':
+      return '/privacy';
+    case 'landing':
+    default:
+      return '/';
+  }
+}
+
 function getInitialView(): PageView {
   try {
+    const rawPath = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+    if (
+      rawPath === '/plans' ||
+      rawPath === '/plan' ||
+      rawPath === '/pricing' ||
+      rawPath === '/compare'
+    ) {
+      return 'plans';
+    }
+    if (rawPath === '/store' || rawPath === '/download' || rawPath === '/app') {
+      return 'store';
+    }
+    if (rawPath === '/releases' || rawPath === '/changelog') {
+      return 'releases';
+    }
+    if (rawPath === '/terms') {
+      return 'terms';
+    }
+    if (rawPath === '/privacy') {
+      return 'privacy';
+    }
+
+    const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (hash === 'plans' || hash === 'plan' || hash === 'pricing') return 'plans';
+    if (hash === 'store' || hash === 'download') return 'store';
+    if (hash === 'releases' || hash === 'changelog') return 'releases';
+    if (hash === 'terms') return 'terms';
+    if (hash === 'privacy') return 'privacy';
+
     const params = new URLSearchParams(window.location.search);
     const queryTab = (params.get('tab') || params.get('type') || '').toLowerCase();
     if (queryTab === 'terms') return 'terms';
@@ -1378,22 +1425,13 @@ function AppContent() {
   const [copiedLink, setCopiedLink] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
 
-  // Clean up any leftover #privacy / #terms / #releases URL hash on mount so refresh always shows Landing page
+  // Sync clean URL path on mount and support browser back/forward navigation across /plans, /store, /releases, /terms, /privacy
   useEffect(() => {
     try {
-      const hash = window.location.hash.replace('#', '').toLowerCase();
-      if (
-        hash === 'privacy' ||
-        hash === 'terms' ||
-        hash === 'releases' ||
-        hash === 'changelog' ||
-        hash === 'store'
-      ) {
-        window.history.replaceState(
-          { pageView: 'landing' },
-          '',
-          window.location.pathname + window.location.search
-        );
+      const initial = getInitialView();
+      const expectedPath = getPathForView(initial);
+      if (window.location.pathname !== expectedPath) {
+        window.history.replaceState({ pageView: initial }, '', expectedPath);
       }
     } catch {
       // ignore
@@ -1425,11 +1463,7 @@ function AppContent() {
     previousMainViewRef.current = 'store';
     setPageView('store');
     try {
-      window.history.pushState(
-        { pageView: 'store' },
-        '',
-        window.location.pathname + window.location.search
-      );
+      window.history.pushState({ pageView: 'store' }, '', '/store');
     } catch {
       // ignore
     }
@@ -1442,11 +1476,7 @@ function AppContent() {
     }
     setPageView('plans');
     try {
-      window.history.pushState(
-        { pageView: 'plans' },
-        '',
-        window.location.pathname + window.location.search
-      );
+      window.history.pushState({ pageView: 'plans' }, '', '/plans');
     } catch {
       // ignore
     }
@@ -1458,11 +1488,7 @@ function AppContent() {
     previousMainViewRef.current = 'landing';
     setPageView('landing');
     try {
-      window.history.pushState(
-        { pageView: 'landing' },
-        '',
-        window.location.pathname + window.location.search
-      );
+      window.history.pushState({ pageView: 'landing' }, '', '/');
     } catch {
       // ignore
     }
@@ -1475,11 +1501,7 @@ function AppContent() {
     }
     setPageView('releases');
     try {
-      window.history.pushState(
-        { pageView: 'releases' },
-        '',
-        window.location.pathname + window.location.search
-      );
+      window.history.pushState({ pageView: 'releases' }, '', '/releases');
     } catch {
       // ignore
     }
@@ -1493,11 +1515,7 @@ function AppContent() {
     }
     setPageView(tab);
     try {
-      window.history.pushState(
-        { pageView: tab },
-        '',
-        window.location.pathname + window.location.search
-      );
+      window.history.pushState({ pageView: tab }, '', getPathForView(tab));
     } catch {
       // ignore
     }
@@ -1508,11 +1526,7 @@ function AppContent() {
     const target = previousMainViewRef.current || 'landing';
     setPageView(target);
     try {
-      window.history.pushState(
-        { pageView: target },
-        '',
-        window.location.pathname
-      );
+      window.history.pushState({ pageView: target }, '', getPathForView(target));
     } catch {
       // ignore
     }
@@ -2504,7 +2518,12 @@ function AppContent() {
 
           <main className="w-full max-w-[1080px] mx-auto px-3 sm:px-6 md:px-8 pt-21 sm:pt-26 space-y-12 sm:space-y-18">
             {/* ==================== 1. CRAFT.DO "比较方案。" (Exact match to image_ecbd82d0.png) ==================== */}
-            <section id="plan-compare-table">
+            <motion.section
+              id="plan-compare-table"
+              initial={{ opacity: 0, y: 22 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            >
               <div className="text-center max-w-xl mx-auto px-2">
                 <h1 className="font-craft-serif text-[34px] sm:text-[48px] md:text-[56px] font-medium text-[#111215] tracking-tight leading-[1.14]">
                   比较方案。
@@ -2514,7 +2533,12 @@ function AppContent() {
                 </p>
               </div>
 
-              <div className="mt-7 sm:mt-10 rounded-[24px] sm:rounded-[32px] bg-white border border-black/[0.05] shadow-[0_18px_50px_-15px_rgba(16,24,40,0.06)] px-3.5 sm:px-10 md:px-14 py-6 sm:py-10">
+              <motion.div
+                initial={{ opacity: 0, y: 26 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-7 sm:mt-10 rounded-[24px] sm:rounded-[32px] bg-white border border-black/[0.05] shadow-[0_18px_50px_-15px_rgba(16,24,40,0.06)] px-3.5 sm:px-10 md:px-14 py-6 sm:py-10"
+              >
                 {/* Plan Column Headers */}
                 <div className="grid grid-cols-12 items-end pb-5 sm:pb-7 border-b border-dashed border-black/[0.13] gap-1.5 sm:gap-2">
                   <div className="col-span-5 sm:col-span-4 text-[12px] sm:text-[13px] font-semibold text-[#86868B]">
@@ -2541,10 +2565,17 @@ function AppContent() {
                 {/* Live Crawled Dashed Comparison Rows */}
                 {shopCompareData.rows.length > 0 ? (
                   <div className="divide-y divide-dashed divide-black/[0.12]">
-                    {shopCompareData.rows.map((row) => (
-                      <div
+                    {shopCompareData.rows.map((row, rowIdx) => (
+                      <motion.div
                         key={row.feature}
-                        className="grid grid-cols-12 items-center py-3.5 sm:py-4.5 gap-1.5 sm:gap-2 text-[12.5px] sm:text-[14.5px]"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.35,
+                          delay: Math.min(rowIdx * 0.04, 0.35),
+                          ease: 'easeOut'
+                        }}
+                        className="grid grid-cols-12 items-center py-3.5 sm:py-4.5 gap-1.5 sm:gap-2 text-[12.5px] sm:text-[14.5px] rounded-xl hover:bg-[#F6F4EF]/70 transition-colors px-1.5 -mx-1.5"
                       >
                         <div className="col-span-5 sm:col-span-4 font-semibold text-[#141416] pr-1 leading-snug">
                           {row.feature}
@@ -2559,7 +2590,7 @@ function AppContent() {
                         <div className="col-span-4 sm:col-span-4 text-center font-medium text-[#141416] text-[12px] sm:text-[14px] leading-snug px-0.5">
                           {row.proVal}
                         </div>
-                      </div>
+                      </motion.div>
                     ))}
                   </div>
                 ) : (
@@ -2576,7 +2607,7 @@ function AppContent() {
                     href={SHOP_PROMOTE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3.5 py-2 rounded-2xl sm:rounded-full bg-[#FFF4DC] hover:bg-[#FCE8BC] text-[#8A4F0E] text-[12px] sm:text-[12.5px] font-semibold inline-flex items-center justify-between sm:justify-start gap-1.5 transition-colors leading-snug"
+                    className="px-3.5 py-2 rounded-2xl sm:rounded-full bg-[#FFF4DC] hover:bg-[#FCE8BC] text-[#8A4F0E] text-[12px] sm:text-[12.5px] font-semibold inline-flex items-center justify-between sm:justify-start gap-1.5 transition-all hover:-translate-y-0.5 leading-snug"
                   >
                     <span>
                       🎁 注册成为购买会员：邀请注册与购买均可分佣赚钱 · 享1对1工单支持
@@ -2589,7 +2620,7 @@ function AppContent() {
                       href={SHOP_PROMOTE_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-full bg-[#F6F5F1] hover:bg-[#EAE7DF] border border-black/[0.07] text-[#141416] text-[13px] font-semibold text-center transition-colors whitespace-nowrap"
+                      className="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 rounded-full bg-[#F6F5F1] hover:bg-[#EAE7DF] border border-black/[0.07] text-[#141416] text-[13px] font-semibold text-center transition-all hover:-translate-y-0.5 whitespace-nowrap"
                     >
                       进入推广中心
                     </a>
@@ -2597,15 +2628,15 @@ function AppContent() {
                       href={PRO_SHOP_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 sm:flex-initial px-4 sm:px-6 py-2.5 rounded-full bg-[#111215] hover:bg-[#25262B] active:scale-95 text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1 transition-all whitespace-nowrap"
+                      className="flex-1 sm:flex-initial px-4 sm:px-6 py-2.5 rounded-full bg-[#111215] hover:bg-[#25262B] active:scale-95 text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1 transition-all hover:-translate-y-0.5 hover:shadow-md whitespace-nowrap"
                     >
                       <span>购买 {shopCompareData.proTitle}</span>
                       <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                     </a>
                   </div>
                 </div>
-              </div>
-            </section>
+              </motion.div>
+            </motion.section>
 
             {/* ==================== 2. CRAFT.DO "价格亲民，功能强大" (100% live-crawled SKUs & Buying Member Perks) ==================== */}
             <section
@@ -2770,13 +2801,20 @@ function AppContent() {
               ];
 
               return (
-                <section
+                <motion.section
                   id="plan-promote-center"
+                  initial={{ opacity: 0, y: 28 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-40px' }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                   className="relative w-full rounded-[24px] sm:rounded-[34px] overflow-hidden bg-gradient-to-b from-[#EAB96A] via-[#F5D89B] to-[#FDF3DF] border border-black/[0.06] shadow-[0_18px_50px_-15px_rgba(120,75,20,0.12)] pt-8 sm:pt-12 px-3.5 sm:px-8 md:px-10 pb-0"
                 >
                   <div className="relative z-10 text-center max-w-xl mx-auto pb-6 sm:pb-8">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 backdrop-blur-md border border-black/[0.06] text-[11.5px] sm:text-[12px] font-semibold text-[#5A3A10]">
-                      <span className="w-2 h-2 rounded-full bg-[#1D9E53]" />
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1D9E53] opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1D9E53]" />
+                      </span>
                       <span>推广中心 · 购买会员专属权益</span>
                     </div>
                     <h2 className="mt-3 font-craft-serif text-[26px] sm:text-[40px] md:text-[44px] font-medium text-[#14120E] tracking-tight leading-[1.16]">
@@ -2791,7 +2829,7 @@ function AppContent() {
                         href={SHOP_PROMOTE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="h-10 px-5 sm:px-6 rounded-full bg-[#111215] hover:bg-[#25262B] text-white text-[13px] sm:text-[13.5px] font-bold shadow-sm transition-transform active:scale-95 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                        className="h-10 px-5 sm:px-6 rounded-full bg-[#111215] hover:bg-[#25262B] text-white text-[13px] sm:text-[13.5px] font-bold shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md active:scale-95 inline-flex items-center justify-center gap-1 whitespace-nowrap"
                       >
                         <span>前往推广中心</span>
                         <ChevronRight className="w-4 h-4 shrink-0" />
@@ -2800,7 +2838,7 @@ function AppContent() {
                         href={SHOP_REGISTER_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="h-10 px-4.5 sm:px-5 rounded-full bg-white/90 hover:bg-white text-[#141416] text-[13px] sm:text-[13.5px] font-semibold border border-black/[0.06] shadow-2xs transition-transform active:scale-95 inline-flex items-center justify-center whitespace-nowrap"
+                        className="h-10 px-4.5 sm:px-5 rounded-full bg-white/90 hover:bg-white text-[#141416] text-[13px] sm:text-[13.5px] font-semibold border border-black/[0.06] shadow-2xs transition-all hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center whitespace-nowrap"
                       >
                         注册购买会员
                       </a>
@@ -2808,7 +2846,13 @@ function AppContent() {
                   </div>
 
                   {/* Clean 2-Card Visual Financial Window */}
-                  <div className="relative z-10 max-w-[880px] mx-auto rounded-t-[20px] sm:rounded-t-[26px] bg-white/96 backdrop-blur-2xl border-x border-t border-white shadow-[0_-12px_40px_-10px_rgba(80,50,15,0.14)] p-3.5 sm:p-6">
+                  <motion.div
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.65, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative z-10 max-w-[880px] mx-auto rounded-t-[20px] sm:rounded-t-[26px] bg-white/96 backdrop-blur-2xl border-x border-t border-white shadow-[0_-12px_40px_-10px_rgba(80,50,15,0.14)] p-3.5 sm:p-6"
+                  >
                     <div className="mb-3.5 sm:mb-4 flex items-center justify-between gap-2 pb-2.5 border-b border-dashed border-black/[0.1]">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="w-2.5 h-2.5 rounded-full bg-[#FF5F56] shrink-0" />
@@ -2836,8 +2880,9 @@ function AppContent() {
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-[11.5px] text-white/65">累计推广佣金</span>
-                              <span className="px-2 py-0.5 rounded-full bg-[#1D9E53]/25 text-[#4ADE80] text-[10px] font-bold whitespace-nowrap">
-                                实时结算
+                              <span className="px-2 py-0.5 rounded-full bg-[#1D9E53]/25 text-[#4ADE80] text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
+                                <span>实时结算</span>
                               </span>
                             </div>
                             <div className="mt-1 flex items-baseline gap-2 flex-wrap">
@@ -2858,7 +2903,7 @@ function AppContent() {
                           </div>
                         </div>
 
-                        {/* Clean 7-Day Bar Chart */}
+                        {/* Clean Animated 7-Day Bar Chart */}
                         <div className="mt-4 pt-3 border-t border-white/10">
                           <div className="grid grid-cols-7 gap-1.5 sm:gap-2 items-end h-[74px] pt-2">
                             {sevenDayRevenueBars.map((bar, bIdx) => {
@@ -2866,21 +2911,28 @@ function AppContent() {
                               return (
                                 <div
                                   key={bar.day}
-                                  className="flex flex-col items-center justify-end h-full gap-1"
+                                  className="flex flex-col items-center justify-end h-full gap-1 group"
                                 >
                                   <span
-                                    className={`font-mono text-[9.5px] leading-none ${
+                                    className={`font-mono text-[9.5px] leading-none transition-transform group-hover:-translate-y-0.5 ${
                                       isToday ? 'text-[#4ADE80] font-bold' : 'text-white/55'
                                     }`}
                                   >
                                     ¥{bar.amount}
                                   </span>
                                   <div className="w-full h-[38px] flex items-end justify-center">
-                                    <div
-                                      style={{ height: `${bar.heightPct}%` }}
-                                      className={`w-full max-w-[24px] rounded-t-md ${
+                                    <motion.div
+                                      initial={{ height: 0 }}
+                                      whileInView={{ height: `${bar.heightPct}%` }}
+                                      viewport={{ once: true }}
+                                      transition={{
+                                        duration: 0.7,
+                                        delay: 0.15 + bIdx * 0.06,
+                                        ease: [0.22, 1, 0.36, 1]
+                                      }}
+                                      className={`w-full max-w-[24px] rounded-t-md transition-transform group-hover:scale-x-105 ${
                                         isToday
-                                          ? 'bg-gradient-to-t from-[#1D9E53] to-[#4ADE80]'
+                                          ? 'bg-gradient-to-t from-[#1D9E53] to-[#4ADE80] shadow-[0_0_12px_rgba(74,222,128,0.35)]'
                                           : 'bg-gradient-to-t from-[#D99B38]/60 to-[#F7D794]'
                                       }`}
                                     />
@@ -2912,7 +2964,7 @@ function AppContent() {
                           </div>
 
                           <div className="mt-3 space-y-2 text-[12px]">
-                            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-black/[0.04]">
+                            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-black/[0.04] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-2xs">
                               <span className="text-[#141416] font-medium">
                                 季度赞助 (¥{quarterPriceNum.toFixed(2)})
                               </span>
@@ -2921,7 +2973,7 @@ function AppContent() {
                               </span>
                             </div>
 
-                            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-black/[0.04]">
+                            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-black/[0.04] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-2xs">
                               <span className="text-[#141416] font-medium">
                                 按月发电 (¥{monthPriceNum.toFixed(2)})
                               </span>
@@ -2930,7 +2982,7 @@ function AppContent() {
                               </span>
                             </div>
 
-                            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-black/[0.04]">
+                            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-black/[0.04] transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-2xs">
                               <span className="text-[#141416] font-medium">好友注册 &amp; 充值</span>
                               <span className="font-bold text-[#B2620B] whitespace-nowrap">
                                 {shopCompareData.rechargeBonuses
@@ -2956,8 +3008,8 @@ function AppContent() {
                         </div>
                       </div>
                     </div>
-                  </div>
-                </section>
+                  </motion.div>
+                </motion.section>
               );
             })()}
 
@@ -2976,7 +3028,14 @@ function AppContent() {
 
               <div className="mt-8 sm:mt-11 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-7">
                 {/* Visual Component Card 1: 购买会员 & 推广赚钱 (Warm Amber Pastel + Overlapping Financial & Ticket UI Mockup) */}
-                <div className="rounded-[26px] bg-gradient-to-b from-[#F2C57C] via-[#F7D7A3] to-[#FCECD0] p-5 sm:p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(120,75,20,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+                <motion.div
+                  initial={{ opacity: 0, y: 26 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-30px' }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -6 }}
+                  className="group rounded-[26px] bg-gradient-to-b from-[#F2C57C] via-[#F7D7A3] to-[#FCECD0] p-5 sm:p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(120,75,20,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]"
+                >
                   <div className="text-center pt-1">
                     <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#241909]">
                       购买会员 &amp; 推广
@@ -2991,7 +3050,7 @@ function AppContent() {
                   {/* Rising Overlapping Account & Promotion Financial UI Component */}
                   <div className="relative mt-6 h-[230px] w-full">
                     {/* Back Floating Card: Buying Member 1v1 Ticket */}
-                    <div className="w-[88%] rounded-t-2xl bg-white/95 shadow-md border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E]">
+                    <div className="animate-float-slow w-[88%] rounded-t-2xl bg-white/95 shadow-md border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E] transition-transform duration-500 group-hover:-translate-y-1.5">
                       <div className="flex items-center justify-between gap-1 font-bold text-[12px]">
                         <span className="flex items-center gap-1.5 min-w-0">
                           <span className="w-4 h-4 rounded bg-[#141416] text-[#F5D08A] inline-flex items-center justify-center text-[10px] shrink-0">
@@ -3009,7 +3068,7 @@ function AppContent() {
                     </div>
 
                     {/* Front Overlapping Card: Promotion Center Real Financial Card */}
-                    <div className="absolute right-0 bottom-0 w-[88%] rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(60,40,10,0.12)] border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E]">
+                    <div className="animate-float-delayed absolute right-0 bottom-0 w-[88%] rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(60,40,10,0.12)] border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E] transition-transform duration-500 group-hover:-translate-y-2.5 group-hover:scale-[1.015]">
                       <div className="flex items-center justify-between gap-1 font-bold text-[12px]">
                         <span className="truncate">推广中心分佣账单</span>
                         <a
@@ -3056,10 +3115,17 @@ function AppContent() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
 
                 {/* Visual Component Card 2: 7日阶梯签到 & 增次 (Sky Blue Pastel + Live Crawled 7-Day Ladder Widget) */}
-                <div className="rounded-[26px] bg-gradient-to-b from-[#78C0F1] via-[#9AD2F7] to-[#CBE7FC] p-5 sm:p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,60,100,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+                <motion.div
+                  initial={{ opacity: 0, y: 26 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-30px' }}
+                  transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -6 }}
+                  className="group rounded-[26px] bg-gradient-to-b from-[#78C0F1] via-[#9AD2F7] to-[#CBE7FC] p-5 sm:p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,60,100,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]"
+                >
                   <div className="text-center pt-1">
                     <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#102030]">
                       签到 &amp; 增次
@@ -3073,7 +3139,7 @@ function AppContent() {
 
                   {/* Rising Live-Crawled 7-Day Sign-In UI Widget */}
                   <div className="relative mt-6 h-[230px] w-full flex flex-col justify-end">
-                    <div className="w-full rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(14,45,80,0.12)] border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E]">
+                    <div className="w-full rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(14,45,80,0.12)] border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E] transition-transform duration-500 group-hover:-translate-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[12.5px] text-[#141416]">
                           每日阶梯签到
@@ -3088,17 +3154,22 @@ function AppContent() {
                       {/* 7-Day Visual Step Pills (100% parsed from <code>+1 / +1 / +2 / +2 / +3 / +3 / +5</code>) */}
                       <div className="mt-3 grid grid-cols-7 gap-1">
                         {shopCompareData.signInLadder.map((stepVal, idx) => (
-                          <div
+                          <motion.div
                             key={`${idx}-${stepVal}`}
-                            className={`rounded-lg py-1.5 flex flex-col items-center justify-center border ${
+                            initial={{ opacity: 0, scale: 0.85 }}
+                            whileInView={{ opacity: 1, scale: 1 }}
+                            viewport={{ once: true }}
+                            transition={{ duration: 0.35, delay: 0.15 + idx * 0.05 }}
+                            whileHover={{ y: -3, scale: 1.06 }}
+                            className={`rounded-lg py-1.5 flex flex-col items-center justify-center border transition-shadow ${
                               idx === shopCompareData.signInLadder.length - 1
-                                ? 'bg-[#007AFF] text-white border-[#007AFF]'
+                                ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
                                 : 'bg-[#F5F7FA] text-[#1C1C1E] border-black/[0.05]'
                             }`}
                           >
                             <span className="text-[9.5px] opacity-75">D{idx + 1}</span>
                             <span className="text-[11px] font-bold font-mono">{stepVal}</span>
-                          </div>
+                          </motion.div>
                         ))}
                       </div>
 
@@ -3117,10 +3188,17 @@ function AppContent() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
 
                 {/* Visual Component Card 3: 官方频道 & 专属福利 (Lavender Pastel + Real Channel Image Component) */}
-                <div className="rounded-[26px] bg-gradient-to-b from-[#A9BCF0] via-[#BCCBF5] to-[#D4DFFA] p-5 sm:p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(30,45,90,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+                <motion.div
+                  initial={{ opacity: 0, y: 26 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-30px' }}
+                  transition={{ duration: 0.55, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -6 }}
+                  className="group rounded-[26px] bg-gradient-to-b from-[#A9BCF0] via-[#BCCBF5] to-[#D4DFFA] p-5 sm:p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(30,45,90,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]"
+                >
                   <div className="text-center pt-1">
                     <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#14161D]">
                       {shopCompareData.channelHeading || '官方频道 & 福利'}
@@ -3147,11 +3225,14 @@ function AppContent() {
                           index: 0
                         })
                       }
-                      className="w-[88%] rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(20,30,60,0.14)] border border-black/[0.06] p-3 pb-2.5 cursor-pointer group flex flex-col items-center"
+                      className="w-[88%] rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(20,30,60,0.14)] border border-black/[0.06] p-3 pb-2.5 cursor-pointer flex flex-col items-center transition-transform duration-500 group-hover:-translate-y-2"
                     >
                       <div className="w-full flex items-center justify-between text-[11.5px] font-bold text-[#141416] mb-2 px-1">
                         <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#27C93F]" />
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#27C93F] opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#27C93F]" />
+                          </span>
                           <span>官方福利频道</span>
                         </span>
                         <span className="text-[10.5px] text-[#0066CC] group-hover:underline">
@@ -3164,16 +3245,16 @@ function AppContent() {
                           src={shopCompareData.channelImageUrl}
                           alt="工小湖官方频道"
                           referrerPolicy="no-referrer"
-                          className="max-h-full max-w-full object-contain rounded-lg group-hover:scale-[1.03] transition-transform"
+                          className="max-h-full max-w-full object-contain rounded-lg group-hover:scale-[1.04] transition-transform duration-500"
                         />
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               </div>
             </section>
 
-            {/* ==================== 4. CRAFT.DO "常见问题" ACCORDION (Exact match to bottom half of image_8c06b3e6.png) ==================== */}
+            {/* ==================== 4. CRAFT.DO "常见问题" ACCORDION (Smooth AnimatePresence expand/collapse) ==================== */}
             <section id="plan-faq-section" className="max-w-[820px] mx-auto pt-4 sm:pt-8 pb-6">
               <h2 className="text-center font-craft-serif text-[30px] sm:text-[42px] md:text-[48px] font-medium text-[#111215] tracking-tight">
                 常见问题
@@ -3193,22 +3274,32 @@ function AppContent() {
                           {faq.question}
                         </span>
                         <ChevronRight
-                          className={`w-4 h-4 text-[#5E5E63] shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-90' : 'rotate-0'
+                          className={`w-4 h-4 text-[#5E5E63] shrink-0 transition-transform duration-300 ${
+                            isOpen ? 'rotate-90 text-[#0066CC]' : 'rotate-0'
                           }`}
                         />
                       </button>
 
-                      {isOpen && (
-                        <div className="mt-3 space-y-2 text-[13px] sm:text-[14px] text-[#55565B] leading-relaxed pr-4">
-                          {faq.answerLines.map((line, lIdx) => (
-                            <p key={lIdx} className="flex items-start gap-2">
-                              <span className="text-[#86868B] select-none">•</span>
-                              <span>{line}</span>
-                            </p>
-                          ))}
-                        </div>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="pt-3 space-y-2 text-[13px] sm:text-[14px] text-[#55565B] leading-relaxed pr-4">
+                              {faq.answerLines.map((line, lIdx) => (
+                                <p key={lIdx} className="flex items-start gap-2">
+                                  <span className="text-[#86868B] select-none">•</span>
+                                  <span>{line}</span>
+                                </p>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}
@@ -3392,7 +3483,12 @@ function AppContent() {
               </div>
 
               {/* EDITORIAL SERIF HEADLINE & SINGLE CLEAN PILL BUTTON (Exact Craft.do Hero Structure) */}
-              <div className="relative z-20 pt-2 sm:pt-4 pb-8 sm:pb-11 text-center max-w-2xl mx-auto">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-20 pt-2 sm:pt-4 pb-8 sm:pb-11 text-center max-w-2xl mx-auto"
+              >
                 <h1 className="font-craft-serif text-[32px] sm:text-[52px] md:text-[64px] font-medium text-[#0E1014] tracking-[-0.02em] leading-[1.15]">
                   属于你的教务、课堂与
                   <br />
@@ -3407,7 +3503,7 @@ function AppContent() {
                   <button
                     type="button"
                     onClick={openStorePage}
-                    className="h-11 sm:h-12 px-7 sm:px-8 rounded-full bg-white hover:bg-white/95 text-[#111215] text-[14.5px] sm:text-[15px] font-bold shadow-[0_12px_28px_-6px_rgba(14,38,68,0.18)] transition-transform active:scale-95 cursor-pointer whitespace-nowrap inline-flex items-center justify-center"
+                    className="h-11 sm:h-12 px-7 sm:px-8 rounded-full bg-white hover:bg-white/95 text-[#111215] text-[14.5px] sm:text-[15px] font-bold shadow-[0_12px_28px_-6px_rgba(14,38,68,0.18)] transition-all hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-6px_rgba(14,38,68,0.24)] active:scale-95 cursor-pointer whitespace-nowrap inline-flex items-center justify-center"
                   >
                     免费使用工小湖
                   </button>
@@ -3417,7 +3513,7 @@ function AppContent() {
                     rel="noopener noreferrer"
                     aria-label="GitHub 仓库"
                     title="GitHub 仓库"
-                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-white/70 shadow-[0_12px_28px_-6px_rgba(14,38,68,0.15)] flex items-center justify-center transition-transform active:scale-95 shrink-0"
+                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/85 hover:bg-white backdrop-blur-md border border-white/70 shadow-[0_12px_28px_-6px_rgba(14,38,68,0.15)] flex items-center justify-center transition-all hover:-translate-y-0.5 active:scale-95 shrink-0"
                   >
                     <img
                       src="https://cdn.simpleicons.org/github/181717"
@@ -3426,10 +3522,15 @@ function AppContent() {
                     />
                   </a>
                 </div>
-              </div>
+              </motion.div>
 
               {/* BOTTOM RISING REAL PRODUCT SCREENSHOT STAGE (Clean Single-Line Window Bar) */}
-              <div className="relative z-20 max-w-[940px] mx-auto rounded-t-[20px] sm:rounded-t-[28px] bg-white/88 backdrop-blur-2xl border-x border-t border-white shadow-[0_-12px_40px_-10px_rgba(14,35,62,0.12)] p-3 sm:p-6 pb-0 sm:pb-0">
+              <motion.div
+                initial={{ opacity: 0, y: 34 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-20 max-w-[940px] mx-auto rounded-t-[20px] sm:rounded-t-[28px] bg-white/88 backdrop-blur-2xl border-x border-t border-white shadow-[0_-12px_40px_-10px_rgba(14,35,62,0.12)] p-3 sm:p-6 pb-0 sm:pb-0"
+              >
                 <div className="mb-3 sm:mb-4 px-1 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FF5F56]" />
@@ -3468,26 +3569,34 @@ function AppContent() {
                       src: '/blog-assets/05_slides_bgp_preview.png'
                     }
                   ].map((item, idx, arr) => (
-                    <div
+                    <motion.div
                       key={item.src}
+                      initial={{ opacity: 0, y: 24 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.55,
+                        delay: 0.16 + idx * 0.08,
+                        ease: [0.22, 1, 0.36, 1]
+                      }}
+                      whileHover={{ y: -8, scale: 1.015 }}
                       onClick={() =>
                         setLightboxState({
                           items: arr,
                           index: idx
                         })
                       }
-                      className="group cursor-pointer rounded-t-[12px] sm:rounded-t-[20px] overflow-hidden border-x border-t border-black/[0.08] bg-[#F5F5F7] shadow-sm"
+                      className="group cursor-pointer rounded-t-[12px] sm:rounded-t-[20px] overflow-hidden border-x border-t border-black/[0.08] bg-[#F5F5F7] shadow-sm hover:shadow-xl transition-shadow"
                     >
                       <img
                         src={item.src}
                         alt={item.title}
                         referrerPolicy="no-referrer"
-                        className="w-full aspect-[9/16.5] object-cover object-top group-hover:scale-[1.015] transition-transform duration-300"
+                        className="w-full aspect-[9/16.5] object-cover object-top group-hover:scale-[1.02] transition-transform duration-500"
                       />
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
-              </div>
+              </motion.div>
             </section>
           </div>
 
@@ -3496,7 +3605,13 @@ function AppContent() {
             id="section-craft-structure"
             className="w-full max-w-[1140px] mx-auto px-4 sm:px-6 md:px-8 pt-14 sm:pt-20 pb-8 sm:pb-12"
           >
-            <div className="text-center max-w-2xl mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-40px' }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              className="text-center max-w-2xl mx-auto"
+            >
               <h2 className="font-craft-serif text-[30px] sm:text-[44px] md:text-[52px] font-medium text-[#111215] tracking-tight leading-[1.16]">
                 随心构建你的
                 <br />
@@ -3505,11 +3620,18 @@ function AppContent() {
               <p className="mt-3.5 text-[14px] sm:text-[15.5px] text-[#55565B] leading-relaxed">
                 选择任何适合你的方式：用教务空间管理日程，用课件与标签整理课堂，或用实训合集攻克编程关卡
               </p>
-            </div>
+            </motion.div>
 
             <div className="mt-9 sm:mt-12 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-7">
               {/* Card 1: 空间 (Soft Lavender Blue) */}
-              <div className="rounded-[26px] bg-gradient-to-b from-[#A9BCF0] via-[#BCCBF5] to-[#D4DFFA] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(30,45,90,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+              <motion.div
+                initial={{ opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-30px' }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -6 }}
+                className="group rounded-[26px] bg-gradient-to-b from-[#A9BCF0] via-[#BCCBF5] to-[#D4DFFA] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(30,45,90,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]"
+              >
                 <div className="text-center pt-1">
                   <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#14161D]">
                     空间
@@ -3523,7 +3645,7 @@ function AppContent() {
 
                 <div className="relative mt-6 h-[225px] w-full">
                   {/* Back Floating White Card */}
-                  <div className="w-[82%] rounded-t-2xl bg-white/95 shadow-md border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E]">
+                  <div className="animate-float-slow w-[82%] rounded-t-2xl bg-white/95 shadow-md border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E] transition-transform duration-500 group-hover:-translate-y-1.5">
                     <div className="flex items-center justify-between font-bold text-[12.5px]">
                       <span className="flex items-center gap-1.5">
                         <span className="w-4 h-4 rounded bg-[#141416] text-white inline-flex items-center justify-center text-[10px]">
@@ -3543,7 +3665,7 @@ function AppContent() {
                   </div>
 
                   {/* Front Overlapping White Card */}
-                  <div className="absolute right-0 bottom-0 w-[80%] rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(20,30,60,0.12)] border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E]">
+                  <div className="animate-float-delayed absolute right-0 bottom-0 w-[80%] rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(20,30,60,0.12)] border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E] transition-transform duration-500 group-hover:-translate-y-2.5 group-hover:scale-[1.02]">
                     <div className="flex items-center justify-between font-bold text-[12.5px]">
                       <span className="flex items-center gap-1.5">
                         <span className="w-4 h-4 rounded bg-[#007AFF] text-white inline-flex items-center justify-center text-[10px]">
@@ -3553,8 +3675,9 @@ function AppContent() {
                       </span>
                       <span className="text-[#8E8E93]">⌄</span>
                     </div>
-                    <div className="mt-2.5 text-[10.5px] text-[#8E8E93] font-semibold">
-                      进行中
+                    <div className="mt-2.5 text-[10.5px] text-[#1D9E53] font-semibold inline-flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1D9E53] animate-pulse" />
+                      <span>进行中</span>
                     </div>
                     <div className="mt-1 space-y-1.5 text-[#3A3A3C]">
                       <div className="truncate">⚡ 开课自动感知直达</div>
@@ -3563,10 +3686,17 @@ function AppContent() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
               {/* Card 2: 课件 & 标签 (Sky Cloud Blue) */}
-              <div className="rounded-[26px] bg-gradient-to-b from-[#78C0F1] via-[#9AD2F7] to-[#CBE7FC] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,60,100,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+              <motion.div
+                initial={{ opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-30px' }}
+                transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -6 }}
+                className="group rounded-[26px] bg-gradient-to-b from-[#78C0F1] via-[#9AD2F7] to-[#CBE7FC] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,60,100,0.12)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]"
+              >
                 <div className="text-center pt-1">
                   <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#102030]">
                     课件 &amp; 习题
@@ -3580,7 +3710,7 @@ function AppContent() {
 
                 <div className="relative mt-6 h-[225px] w-full flex items-end justify-center">
                   {/* Left Tilted White Card */}
-                  <div className="w-[58%] h-[185px] -rotate-6 translate-x-2 rounded-2xl bg-white shadow-lg border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E]">
+                  <div className="w-[58%] h-[185px] -rotate-6 translate-x-2 rounded-2xl bg-white shadow-lg border border-black/[0.05] p-3.5 text-[12px] text-[#1C1C1E] transition-all duration-500 group-hover:-rotate-9 group-hover:-translate-y-2">
                     <div className="text-[11px] font-semibold text-[#8E8E93]">
                       课堂目录
                     </div>
@@ -3593,7 +3723,7 @@ function AppContent() {
                   </div>
 
                   {/* Right Tilted White Card */}
-                  <div className="w-[54%] h-[165px] rotate-6 -translate-x-2 mb-3 rounded-2xl bg-white shadow-xl border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E]">
+                  <div className="w-[54%] h-[165px] rotate-6 -translate-x-2 mb-3 rounded-2xl bg-white shadow-xl border border-black/[0.06] p-3.5 text-[12px] text-[#1C1C1E] transition-all duration-500 group-hover:rotate-9 group-hover:-translate-y-3">
                     <div className="text-[11px] font-semibold text-[#8E8E93]">
                       参考模式
                     </div>
@@ -3604,10 +3734,17 @@ function AppContent() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
               {/* Card 3: 实训合集 (Soft Mint Green) */}
-              <div className="rounded-[26px] bg-gradient-to-b from-[#CBEEDD] via-[#D8F3E6] to-[#EAF9F1] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,75,50,0.1)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]">
+              <motion.div
+                initial={{ opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-30px' }}
+                transition={{ duration: 0.55, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -6 }}
+                className="group rounded-[26px] bg-gradient-to-b from-[#CBEEDD] via-[#D8F3E6] to-[#EAF9F1] p-6 pb-0 flex flex-col justify-between overflow-hidden shadow-[0_14px_34px_-12px_rgba(20,75,50,0.1)] border border-black/[0.04] min-h-[390px] sm:min-h-[420px]"
+              >
                 <div className="text-center pt-1">
                   <h3 className="font-craft-serif text-[23px] sm:text-[26px] font-medium text-[#12261C]">
                     实训合集
@@ -3620,14 +3757,18 @@ function AppContent() {
                 </div>
 
                 <div className="relative mt-6 h-[225px] w-full">
-                  <div className="w-full h-full rounded-t-2xl bg-white shadow-md border border-black/[0.06] p-3.5 text-[11.5px] text-[#1C1C1E]">
+                  <div className="w-full h-full rounded-t-2xl bg-white shadow-md border border-black/[0.06] p-3.5 text-[11.5px] text-[#1C1C1E] transition-transform duration-500 group-hover:-translate-y-2">
                     <div className="flex items-center justify-between text-[10.5px] text-[#8E8E93] border-b border-black/[0.06] pb-1.5">
                       <span># &nbsp; Aa 实训关卡</span>
                       <span>状态</span>
                     </div>
-                    <div className="mt-2">
+                    <div className="mt-2 flex items-center justify-between">
                       <span className="px-2 py-0.5 rounded bg-[#FDE68A]/70 text-[#92400E] text-[10.5px] font-bold">
                         8,930 门实训
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1D9E53]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#1D9E53] animate-pulse" />
+                        <span>云端在线</span>
                       </span>
                     </div>
                     <div className="mt-2 divide-y divide-black/[0.05] text-[#3A3A3C]">
@@ -3639,13 +3780,13 @@ function AppContent() {
                       ].map((row) => (
                         <div
                           key={row.id}
-                          className="py-1.5 flex items-center justify-between gap-2"
+                          className="py-1.5 flex items-center justify-between gap-2 transition-transform duration-200 hover:translate-x-1"
                         >
                           <span className="truncate">
                             <span className="text-[#8E8E93] mr-2">{row.id}</span>
                             {row.name}
                           </span>
-                          <span className="text-[#6E6E73] shrink-0 text-[11px]">
+                          <span className="text-[#1D9E53] font-medium shrink-0 text-[11px]">
                             {row.status}
                           </span>
                         </div>
@@ -3653,7 +3794,7 @@ function AppContent() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             </div>
 
             {/* CRAFT.DO VERTICAL AUTO-SCROLLING AUTHENTIC REVIEWS WALL (CSS selector 3) */}
@@ -4059,8 +4200,12 @@ function AppContent() {
 
           {/* 2. 头歌（EduCoder）移动端实训 (CSS selector 1 — with official EduCoder Logo) */}
           <div className="w-full px-2.5 sm:px-5 md:px-7 pt-4 sm:pt-6">
-            <section
+            <motion.section
               id="section-educoder"
+              initial={{ opacity: 0, y: 26 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-40px' }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               className="w-full max-w-[1240px] mx-auto rounded-[24px] sm:rounded-[34px] bg-white border border-black/[0.06] py-7 sm:py-11 px-4 sm:px-8 md:px-10"
             >
               <div className="flex items-center justify-between gap-3">
@@ -4094,13 +4239,15 @@ function AppContent() {
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain pt-1 pb-2 pr-6 sm:pr-16 no-scrollbar select-none ${
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain pt-2 pb-2 pr-6 sm:pr-16 no-scrollbar select-none ${
                   isDragging ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
               >
                 {EDUCODER_GALLERY.map((shot, idx) => (
-                  <div
+                  <motion.div
                     key={shot.id}
+                    whileHover={{ y: -7, scale: 1.015 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 24 }}
                     onClick={() => {
                       if (dragDistance < 8) {
                         setLightboxState({
@@ -4111,13 +4258,13 @@ function AppContent() {
                     }}
                     className="shrink-0 w-[196px] sm:w-[236px] md:w-[248px] flex flex-col cursor-pointer group"
                   >
-                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-md transition-shadow">
+                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-lg transition-shadow">
                       <img
                         src={shot.src}
                         alt={shot.title}
                         draggable={false}
                         referrerPolicy="no-referrer"
-                        className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none"
+                        className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none group-hover:scale-[1.02] transition-transform duration-500"
                       />
                     </div>
                     <div className="mt-2.5 px-0.5">
@@ -4128,16 +4275,20 @@ function AppContent() {
                         {shot.sub}
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
-            </section>
+            </motion.section>
           </div>
 
           {/* 3. 雨课堂与学校校园教务 (CSS selector 2 — with official Yuketang & Campus Logos) */}
           <div className="w-full px-2.5 sm:px-5 md:px-7 pt-4 sm:pt-6">
-            <section
+            <motion.section
               id="section-yuketang"
+              initial={{ opacity: 0, y: 26 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-40px' }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               className="w-full max-w-[1240px] mx-auto rounded-[24px] sm:rounded-[34px] bg-white border border-black/[0.06] py-7 sm:py-11 px-4 sm:px-8 md:px-10"
             >
               <div className="flex items-center justify-between gap-3">
@@ -4186,13 +4337,15 @@ function AppContent() {
                 onMouseUp={handleCarouselMouseUpOrLeave}
                 onMouseLeave={handleCarouselMouseUpOrLeave}
                 style={{ WebkitOverflowScrolling: 'touch' }}
-                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain pt-1 pb-2 pr-6 sm:pr-16 no-scrollbar select-none ${
+                className={`mt-5 -mx-4 px-4 sm:mx-0 sm:px-0 flex items-start gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain pt-2 pb-2 pr-6 sm:pr-16 no-scrollbar select-none ${
                   isDragging ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
               >
                 {YUKETANG_GALLERY.map((shot, idx) => (
-                  <div
+                  <motion.div
                     key={shot.id}
+                    whileHover={{ y: -7, scale: 1.015 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 24 }}
                     onClick={() => {
                       if (dragDistance < 8) {
                         setLightboxState({
@@ -4203,13 +4356,13 @@ function AppContent() {
                     }}
                     className="shrink-0 w-[196px] sm:w-[236px] md:w-[248px] flex flex-col cursor-pointer group"
                   >
-                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-md transition-shadow">
+                    <div className="rounded-[18px] sm:rounded-[22px] overflow-hidden bg-[#F5F5F7] border border-black/[0.08] shadow-2xs group-hover:shadow-lg transition-shadow">
                       <img
                         src={shot.src}
                         alt={shot.title}
                         draggable={false}
                         referrerPolicy="no-referrer"
-                        className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none"
+                        className="w-full aspect-[9/19.5] object-cover object-top pointer-events-none group-hover:scale-[1.02] transition-transform duration-500"
                       />
                     </div>
                     <div className="mt-2.5 px-0.5">
@@ -4220,10 +4373,10 @@ function AppContent() {
                         {shot.sub}
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
-            </section>
+            </motion.section>
           </div>
 
           {/* 4. 生态致谢与支持平台 */}
