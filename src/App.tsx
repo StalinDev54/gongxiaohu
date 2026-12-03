@@ -1,6 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  PRIVACY_DOCUMENT,
+  PolicyDocument,
+  PolicyTableData,
+  TERMS_DOCUMENT
+} from './data/policySource';
+import {
+  GITHUB_RELEASES_API,
+  GITHUB_RELEASES_URL,
+  GITHUB_REPO,
+  GitHubRawRelease,
+  ReleaseAssetItem,
+  ReleaseLogItem,
+  ReleaseSection,
+  parseGitHubRelease
+} from './data/releaseParser';
+import {
   Award,
   BookOpen,
   Calendar,
@@ -30,10 +46,7 @@ type PageView = 'landing' | 'store' | 'plans' | 'releases' | 'terms' | 'privacy'
 
 const LOGO_URL = 'https://wework.qpic.cn/wwpic3az/121013_b5N-cfkWQ6CtmCI_1792308181/0';
 const LOGO_FALLBACK_URL = '/blog-assets/logo_official.png';
-const GITHUB_REPO = 'StalinDev54/gongxiaohu';
 const GITHUB_URL = `https://github.com/${GITHUB_REPO}`;
-const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
-const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases`;
 const ANDROID_DOWNLOAD_URL = 'https://pan.quark.cn/s/236c3ee4c001#/list/share';
 const IOS_DOWNLOAD_URL = 'https://testflight.apple.com/join/NFbV8uzn';
 const PRO_SHOP_URL = 'https://shop.jiclub.site/item/1';
@@ -71,195 +84,6 @@ interface ReviewItem {
   date: string;
   rating: number;
   content: string;
-}
-
-interface ReleaseSection {
-  heading?: string;
-  items: string[];
-}
-
-interface ReleaseAssetItem {
-  name: string;
-  size: string;
-  url: string;
-  downloadCount?: number;
-}
-
-interface ReleaseLogItem {
-  version: string;
-  tag: string;
-  title: string;
-  date: string;
-  isLatest?: boolean;
-  htmlUrl: string;
-  summary?: string;
-  sections: ReleaseSection[];
-  note?: string;
-  assets: ReleaseAssetItem[];
-}
-
-interface GitHubRawAsset {
-  name?: string;
-  size?: number;
-  browser_download_url?: string;
-  download_count?: number;
-}
-
-interface GitHubRawRelease {
-  tag_name?: string;
-  name?: string;
-  published_at?: string;
-  created_at?: string;
-  html_url?: string;
-  body?: string;
-  draft?: boolean;
-  assets?: GitHubRawAsset[];
-}
-
-function cleanMdInline(text: string): string {
-  return String(text || '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .trim();
-}
-
-function formatDateUTC8(isoStr?: string): string {
-  if (!isoStr) return '';
-  try {
-    const ms = Date.parse(isoStr);
-    if (Number.isNaN(ms)) return String(isoStr).slice(0, 10);
-    const d = new Date(ms + 8 * 3600 * 1000);
-    const yyyy = d.getUTCFullYear();
-    const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-    const dd = String(d.getUTCDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-  } catch {
-    return '';
-  }
-}
-
-function parseGitHubRelease(raw: GitHubRawRelease, index: number): ReleaseLogItem {
-  const nameStr = String(raw?.name || raw?.tag_name || '').trim();
-  const verMatch =
-    nameStr.match(/(\d+\.\d+(?:\.\d+)?)/) ||
-    String(raw?.tag_name || '').match(/(\d+\.\d+(?:\.\d+)?)/);
-  const version = verMatch ? `v${verMatch[1]}` : String(raw?.tag_name || nameStr || 'v3.1.0');
-
-  const publishedDate = raw?.published_at || raw?.created_at || '';
-  const date = formatDateUTC8(publishedDate);
-
-  const rawBody = String(raw?.body || '').replace(/\r\n/g, '\n').trim();
-  const lines = rawBody.split('\n');
-
-  const summaryParts: string[] = [];
-  const sections: ReleaseSection[] = [];
-  let currentSection: ReleaseSection | null = null;
-  const noteParts: string[] = [];
-  let lastBulletHasColonOnly = false;
-  let lastBulletPrefix = '';
-
-  for (let i = 0; i < lines.length; i++) {
-    const rawLine = lines[i];
-    const trimmed = rawLine.trim();
-    if (!trimmed) continue;
-
-    // Skip top title line if it just repeats 工小湖 vX.X.X or 更新日志
-    if (
-      i === 0 &&
-      (/^#{1,2}\s+/.test(trimmed) ||
-        (/工小湖/.test(trimmed) && /更新日志$/.test(trimmed)))
-    ) {
-      continue;
-    }
-
-    // Blockquote note (> ...)
-    if (trimmed.startsWith('>')) {
-      noteParts.push(cleanMdInline(trimmed.replace(/^>\s*/, '')));
-      continue;
-    }
-
-    // Markdown heading (### ...) or bracket heading (【...】)
-    const mdHeading = trimmed.match(/^#{2,4}\s+(.+)$/);
-    const bracketHeading = trimmed.match(/^【(.+)】$/);
-    if (mdHeading || bracketHeading) {
-      const headingText = cleanMdInline(
-        mdHeading ? mdHeading[1] : bracketHeading![1]
-      );
-      currentSection = { heading: headingText, items: [] };
-      sections.push(currentSection);
-      lastBulletHasColonOnly = false;
-      continue;
-    }
-
-    // Bullet item (- / * / • / +) including nested indented bullets
-    const isIndented = /^\s{2,}[-*•+]\s+/.test(rawLine);
-    const bulletMatch = trimmed.match(/^[-*•+]\s+(.+)$/);
-
-    if (bulletMatch) {
-      const itemText = cleanMdInline(bulletMatch[1]);
-      if (!currentSection) {
-        currentSection = { heading: '更新内容', items: [] };
-        sections.push(currentSection);
-      }
-      if (!isIndented && /[：:]$/.test(itemText)) {
-        lastBulletHasColonOnly = true;
-        lastBulletPrefix = itemText.replace(/[：:]$/, '');
-      } else if (isIndented && lastBulletHasColonOnly) {
-        currentSection.items.push(`${lastBulletPrefix}：${itemText}`);
-      } else {
-        if (!isIndented) {
-          lastBulletHasColonOnly = false;
-          lastBulletPrefix = '';
-        }
-        currentSection.items.push(itemText);
-      }
-      continue;
-    }
-
-    // Plain text line
-    const cleanedLine = cleanMdInline(trimmed);
-    if (!currentSection && sections.length === 0) {
-      summaryParts.push(cleanedLine);
-    } else if (currentSection) {
-      currentSection.items.push(cleanedLine);
-    }
-  }
-
-  let summary: string | undefined;
-  if (sections.length === 0 && summaryParts.length > 1) {
-    sections.push({
-      heading: '更新内容',
-      items: summaryParts
-    });
-  } else if (summaryParts.length > 0) {
-    summary = summaryParts.join(' ');
-  }
-
-  const assets: ReleaseAssetItem[] = Array.isArray(raw.assets)
-    ? raw.assets.map((a) => ({
-      name: a.name || 'release-asset',
-      size: `${((a.size || 0) / (1024 * 1024)).toFixed(1)} MB`,
-      url: a.browser_download_url || raw.html_url || GITHUB_RELEASES_URL,
-      downloadCount: a.download_count
-    }))
-    : [];
-
-  const normalizedTitle = /^工小湖/i.test(nameStr)
-    ? nameStr.replace(/^工小湖\s*v?/i, '工小湖 v')
-    : `工小湖 ${version}`;
-
-  return {
-    version,
-    tag: raw.tag_name || version,
-    title: normalizedTitle,
-    date,
-    isLatest: index === 0,
-    htmlUrl: raw.html_url || GITHUB_RELEASES_URL,
-    summary,
-    sections,
-    note: noteParts.length > 0 ? noteParts.join(' ') : undefined,
-    assets
-  };
 }
 
 function normalizeReleaseList(rawList: unknown): ReleaseLogItem[] {
@@ -1406,13 +1230,7 @@ function AppContent() {
       return;
     }
 
-    // 2. If deployed on pure static hosting without /api/shop-item, show live build-synced snapshot immediately while attempting live refresh
-    const snapshotParsed = await fetchAndParseShopHtml(`/shop-item.html?_t=${bust}`, 4000);
-    if (snapshotParsed) {
-      setShopCompareData(snapshotParsed);
-    }
-
-    // 3. Background live fallback via direct origin or public CORS relays
+    // 2. Live fallback via direct origin or public CORS relays
     const fallbackEndpoints = [
       `${PRO_SHOP_URL}?_t=${bust}`,
       `https://api.allorigins.win/raw?url=${encodeURIComponent(PRO_SHOP_URL)}&_t=${bust}`,
@@ -1476,10 +1294,10 @@ function AppContent() {
         }
       }
 
-      // 3. Fallback to /content.json if both direct GitHub API and /api/releases are unreachable on mobile carrier
+      // 3. Fallback to /api/content if both direct GitHub API and /api/releases are unreachable on mobile carrier
       if (parsedLogs.length === 0) {
         try {
-          const contentRes = await fetch(`/content.json?_t=${bust}`, {
+          const contentRes = await fetch(`/api/content?_t=${bust}`, {
             cache: 'no-store'
           });
           const contentType = contentRes.headers.get('content-type') || '';
@@ -1913,414 +1731,156 @@ function AppContent() {
 
           <main className="w-full">
             <div id="write">
-              {/* ==================== 1. 工小湖服务条款 (#terms-section) ==================== */}
-              <section
-                id="terms-section"
-                className={`policy-section ${pageView === 'terms' ? 'active' : ''}`}
-              >
-                <h1>工小湖服务条款</h1>
+              {(() => {
+                const renderInlineText = (raw: string) => {
+                  const parts = raw.split(/(\*\*.*?\*\*|`[^`]+`)/g);
+                  return parts.map((part, idx) => {
+                    if (part.startsWith('**') && part.endsWith('**')) {
+                      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+                    }
+                    if (part.startsWith('`') && part.endsWith('`')) {
+                      return <code key={idx}>{part.slice(1, -1)}</code>;
+                    }
+                    return <React.Fragment key={idx}>{part}</React.Fragment>;
+                  });
+                };
 
-                <ul>
-                  <li>
-                    <strong>生效日期</strong>：2026年11月26日
-                  </li>
-                  <li>
-                    <strong>上一次修订</strong>：2026年10月15日
-                  </li>
-                  <li>
-                    <strong>服务提供方</strong>：工小湖技术研发团队
-                  </li>
-                  <li>
-                    <strong>适用范围</strong>：工小湖 iOS 客户端、Android 客户端、微信小程序及官方 Web 服务
-                  </li>
-                </ul>
+                const renderTable = (table: PolicyTableData) => (
+                  <div className="table-wrap">
+                    <table className="prohibit-table">
+                      <thead>
+                        <tr>
+                          {table.headers.map((h, hIdx) => (
+                            <th
+                              key={hIdx}
+                              style={h.width ? { width: h.width } : undefined}
+                            >
+                              {h.text}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {table.rows.map((row, rIdx) => (
+                          <tr key={rIdx}>
+                            <td>
+                              <strong>{row.title}</strong>
+                            </td>
+                            {row.cells.map((cell, cIdx) => (
+                              <td key={cIdx}>{renderInlineText(cell)}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
 
-                <blockquote>
-                  <p>
-                    <strong>本服务条款所涵盖的内容</strong>
-                  </p>
-                  <p>
-                    我们深知，您可能会想略过本《服务条款》，但务必请您详阅。明确这些条款有助于界定您在使用工小湖各项服务时，<strong>您可以向我们提出的预期</strong>，以及<strong>我们对您的期望与合规要求</strong>。
-                  </p>
-                  <p>
-                    本服务条款旨在清晰反映工小湖的业务与技术运作方式、约束我们关系的适用法律，以及我们始终坚守的核心原则：<strong>以端侧架构提升高校日常学业效率，同时将个人数据控制权完整交还给您。</strong>
-                  </p>
-                  <p>
-                    除本条款外，我们还发布了{' '}
-                    <button
-                      type="button"
-                      onClick={() => openPolicyPage('privacy')}
-                      className="text-[#007AFF] font-semibold hover:underline cursor-pointer"
-                    >
-                      《工小湖隐私权政策》
-                    </button>
-                    。尽管该政策不属于本条款的一部分，但我们建议您仔细阅读，以便更好地了解您如何查看、管理、导出和彻底删除自己的信息。
-                  </p>
-                </blockquote>
+                const renderPolicyDoc = (doc: PolicyDocument) => (
+                  <section
+                    key={doc.id}
+                    id={`${doc.id}-section`}
+                    className={`policy-section ${pageView === doc.id ? 'active' : ''}`}
+                  >
+                    <h1>{doc.title}</h1>
 
-                <h2>01. 您与工小湖的关系</h2>
-                <h3>1.1 条款的接受与适用</h3>
-                <p>
-                  本条款有助于界定您与工小湖之间的关系。当您下载、安装、启动工小湖客户端，或在应用内关联第三方教学平台账号时，即表示您同意遵循本《服务条款》。如果您不同意本条款，请勿使用或立即停止访问工小湖各项服务。
-                </p>
-                <h3>1.2 端侧沙盒与官方直连架构</h3>
-                <p>
-                  工小湖面向高等院校师生设计，底层遵循<strong>设备端本地处理与端到端官方直连（On-Device Processing &amp; Direct Connection）</strong>的工程准则。工小湖在技术本质上属于运行于您个人设备安全沙盒内的课业协同与排版客户端，我们不建立、不维护任何用于汇集师生教务档案、明文口令或成绩记录的中心化云端数据库。
-                </p>
-                <h3>1.3 个人非商业学业用途</h3>
-                <p>
-                  我们授予您一项个人的、全球性的、免版税的、不可转让且非排他性的许可，允许您出于课表查询、课堂互动协同、课后复习回顾及实训课程练习等<strong>非商业性个人学习目的</strong>使用工小湖。
-                </p>
+                    <ul>
+                      {doc.metaList.map((meta, mIdx) => (
+                        <li key={mIdx}>
+                          <strong>{meta.label}</strong>：{meta.value}
+                        </li>
+                      ))}
+                    </ul>
 
-                <h2>02. 您可以向我们提出的预期：我们提供的服务</h2>
-                <p>
-                  工小湖致力于为您提供流畅、一致且高可靠性的跨平台校园课业体验，核心服务涵盖以下模块：
-                </p>
-                <ul>
-                  <li>
-                    <strong>教务日程与学业视图排版</strong>：将校方教务系统返回的课程表、考试安排、空闲教室状态及学期学分绩点（GPA）在设备端进行结构化高可读性排版，并支持按需同步至 iOS / Android 系统原生日历。
-                  </li>
-                  <li>
-                    <strong>雨课堂随堂教学协同、课件导出与题库回顾</strong>：支持直连通用雨课堂、长江雨课堂等官方节点，提供免扫码快速进班、多页随堂课件流畅预览、随堂习题独立窗口作答、超时补交与本地草稿保护；同时提供<strong>课堂课件一键导出保存</strong>以及<strong>历史题目回顾与错题重练</strong>能力。
-                  </li>
-                  <li>
-                    <strong>头歌（EduCoder）实践教学系统协同</strong>：支持关联头歌实践教学平台账户（兼容<strong>手机号码与短信验证码快捷登录</strong>），提供实训课程列表同步、实验关卡任务查阅、多语言代码语法高亮呈现、纯 <code>.txt</code> 环境操作关卡引导，以及基于官方服务端实时返回结果的通关进度核验。
-                  </li>
-                  <li>
-                    <strong>随堂解题解析与实训编程思路参考</strong>：提供<strong>雨课堂随堂习题解析参考</strong>（支持标准解析与深度分步解析，配合流畅的界面边缘光效反馈）、<strong>头歌实训关卡解题思路参考</strong>（自动梳理题目要求、代码高亮预览、辅助填入与提交评测、结合最新编译报错日志迭代调试思路、客观题逐题拆解）、<strong>日常练习连续执行模式</strong>（可通过顶部悬浮状态胶囊随时暂停或终止）以及<strong>随堂知识点检索与答疑输入栏</strong>。
-                  </li>
-                </ul>
+                    <blockquote>
+                      <p>
+                        <strong>{doc.leadTitle}</strong>
+                      </p>
+                      {doc.leadParagraphs.map((p, pIdx) => (
+                        <p key={pIdx}>{renderInlineText(p)}</p>
+                      ))}
+                      {doc.crossLinkNote && (
+                        <p>
+                          {doc.crossLinkNote.prefix}
+                          <button
+                            type="button"
+                            onClick={() => openPolicyPage(doc.crossLinkNote!.targetId)}
+                            className="text-[#007AFF] font-semibold hover:underline cursor-pointer"
+                          >
+                            {doc.crossLinkNote.linkText}
+                          </button>
+                          {doc.crossLinkNote.suffix}
+                        </p>
+                      )}
+                    </blockquote>
 
-                <h2>03. 随堂参考与实训辅助功能的使用规范</h2>
-                <p>
-                  为确保课业辅助工具始终在合法、合规且合乎学术规范的边界内运作，当您使用“随堂习题参考”、“实训思路参考”、“连续执行模式”或“知识点检索答疑”功能时，您同意遵守以下四项基本准则：
-                </p>
+                    {doc.sections.map((sec, sIdx) => (
+                      <React.Fragment key={sIdx}>
+                        <h2>{sec.heading}</h2>
 
-                <div className="table-wrap">
-                  <table className="prohibit-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: '25%' }}>规范维度</th>
-                        <th>服务使用边界与学术诚信要求</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          <strong>一、自主学习参考定位</strong>
-                        </td>
-                        <td>
-                          应用内提供的习题解析、客观题拆解与实训代码思路<strong>仅供日常课后复习、编程逻辑梳理与自主学习参考</strong>。相关内容不代表授课教师或教学平台的官方标准答案，亦不能替代您本人的独立思考与动手实践。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>二、严格恪守考场与学术纪律</strong>
-                        </td>
-                        <td>
-                          您必须遵守《中华人民共和国教育法》《国家教育考试违规处理办法》及所在高校的学籍与考场管理规定。<strong>严禁在任何闭卷考试、期中/期末正式考核、等级考试、学科竞赛或任课教师明确禁止使用外部参考工具的测评场景中调用解题参考或连续执行功能。</strong>因违反考场纪律或校规校纪所产生的一切后果，由您本人独立承担。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>三、参考结果的局限性说明</strong>
-                        </td>
-                        <td>
-                          受限于题目上下文复杂度与评测环境差异，系统提供的参考解析或代码思路可能存在偏差、编译未通过或未能覆盖全部边界测试用例的情形。工小湖不对参考内容的绝对准确性或满分通过率作出担保，建议您在提交前自行审阅、调试并充分理解每一处逻辑。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>四、检索与输入内容合规</strong>
-                        </td>
-                        <td>
-                          您在使用底部答疑检索栏或提交主观题草稿时，应当遵守《中华人民共和国网络安全法》等法律法规，不得输入、检索或传播任何违法违规、危害公共安全、侵权或违背公序良俗的内容。
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                        {sec.paragraphs?.map((p, pIdx) => (
+                          <p key={pIdx}>{renderInlineText(p)}</p>
+                        ))}
 
-                <h2>04. 我们对您的期望：使用准则与禁止行为</h2>
-                <p>
-                  尊重他人权利与维护校园网络秩序是我们共同的责任。在使用工小湖期间，您承诺不会实施或协助他人实施以下行为：
-                </p>
-                <ul>
-                  <li>
-                    <strong>禁止干扰校园网与教学平台正常运行</strong>：不得利用本应用发起恶意高频并发请求、自动化压力测试、拒绝服务攻击（DoS/DDoS）、越权接口探测，或任何可能影响校方教务网关、雨课堂及头歌官方服务器稳定性的行为。
-                  </li>
-                  <li>
-                    <strong>尊重教学课件与题库知识产权</strong>：您通过“课件导出”功能保存至本地的课堂讲义、PPT 演示文稿、习题集与实训题目，其知识产权完整归属于原授课教师及对应权利人。导出文件<strong>仅限您个人私下学习与复习使用</strong>，未经权利人许可，不得上传至公共网络平台、文库或用于任何商业传播。
-                  </li>
-                  <li>
-                    <strong>禁止有偿代刷、违规转售与黑灰产牟利</strong>：严禁利用工小湖的各项功能、会员权益或体验配额从事有偿代考、有偿代做实训任务、账号租赁、批量刷课或任何形式的商业牟利活动。
-                  </li>
-                  <li>
-                    <strong>禁止逆向工程与篡改客户端</strong>：除非法律明确允许，否则您不得对工小湖客户端安装包（<code>.ipa</code> / <code>.apk</code>）或小程序代码包进行反编译、反汇编、脱壳、提取源代码、绕过安全校验或二次打包分发。
-                  </li>
-                </ul>
+                        {sec.bullets && sec.bullets.length > 0 && (
+                          <ul>
+                            {sec.bullets.map((b, bIdx) => (
+                              <li key={bIdx}>
+                                {b.label ? (
+                                  <>
+                                    <strong>{b.label}</strong>：{renderInlineText(b.text)}
+                                  </>
+                                ) : (
+                                  renderInlineText(b.text)
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
 
-                <h2>05. 账号安全、本地沙盒隔离与操作可控性</h2>
-                <p>
-                  5.1 <strong>凭据端到端直传</strong>：您输入的教务学号口令或头歌手机号短信验证码，仅在触发身份验证时通过 TLS 加密通道直传至对应官方认证节点。工小湖不会在任何自有服务器中截留、记录或存储您的明文密码。
-                </p>
-                <p>
-                  5.2 <strong>多账号独立沙盒与实时核验</strong>：当您在同一设备上切换不同的头歌或雨课堂账号时，客户端会自动隔离本地会话缓存，并始终以官方服务端实时返回的关卡与作业状态为准，避免跨账号状态混淆。
-                </p>
-                <p>
-                  5.3 <strong>悬浮状态胶囊与随时中止权</strong>：当您在后台运行解析参考或开启连续执行模式时，界面顶部或底部会常驻清晰的“悬浮状态胶囊”以指示当前进度，您可以随时点击一键暂停或彻底中止当前任务。
-                </p>
+                        {sec.table && renderTable(sec.table)}
 
-                <h2>06. 知识产权与官方记录的最高权威性</h2>
-                <p>
-                  6.1 <strong>工小湖软件权益</strong>：工小湖客户端软件、界面视觉设计（UI/UX）、边缘光效交互、排版渲染引擎及品牌标识的相关知识产权均归工小湖技术研发团队所有。本条款未授予您使用工小湖品牌标识或商标的任何权利。
-                </p>
-                <p>
-                  6.2 <strong>以官方系统记录为准</strong>：工小湖仅作为端侧学习效率与数据展示工具。您的正式课表、考勤签到结果、平时作业成绩、头歌实训关卡得分及期末总评绩点，<strong>均以学校教务处、雨课堂及头歌官方系统后台最终确认的数据为准</strong>。
-                </p>
+                        {sec.subSections?.map((sub, subIdx) => (
+                          <React.Fragment key={subIdx}>
+                            {sub.title && <h3>{sub.title}</h3>}
+                            {sub.paragraphs?.map((p, pIdx) => (
+                              <p key={pIdx}>{renderInlineText(p)}</p>
+                            ))}
+                            {sub.bullets && sub.bullets.length > 0 && (
+                              <ul>
+                                {sub.bullets.map((b, bIdx) => (
+                                  <li key={bIdx}>
+                                    {b.label ? (
+                                      <>
+                                        <strong>{b.label}</strong>：{renderInlineText(b.text)}
+                                      </>
+                                    ) : (
+                                      renderInlineText(b.text)
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {sub.table && renderTable(sub.table)}
+                          </React.Fragment>
+                        ))}
+                      </React.Fragment>
+                    ))}
 
-                <h2>07. 免责声明与责任限制</h2>
-                <p>
-                  7.1 <strong>按“现状”提供服务</strong>：在适用法律允许的最大范围内，工小湖按“现状”（AS IS）和“现有”（AS AVAILABLE）基础提供服务。对于因校方教务网关维护、第三方教学平台接口变更、校园网波动、人机安全验证升级或不可抗力导致的服务中断、同步延迟或提交失败，工小湖团队在提供及时的版本适配与本地草稿保护之外，不承担任何间接、附带或衍生性的损害赔偿责任。
-                </p>
-                <p>
-                  7.2 <strong>独立第三方声明</strong>：工小湖系独立研发的第三方校园学习效率工具，与各高等院校教务行政部门、学堂在线（雨课堂）及头歌（EduCoder）不存在任何官方隶属、代理或委托开发关系。
-                </p>
+                    <div className="sign-block">
+                      <p className="sign-team">{doc.signTeam}</p>
+                      <p>{doc.signDate}</p>
+                    </div>
+                  </section>
+                );
 
-                <h2>08. 关于本条款的变更与适用法律</h2>
-                <p>
-                  我们可能会因应法律法规更新、合规要求或产品功能迭代而适时修订本《服务条款》。当条款发生实质性变更时，我们会在应用内或版本更新说明中向您提供明确提示。本条款的解释、效力及争议解决均适用中华人民共和国大陆地区法律。
-                </p>
-
-                <div className="sign-block">
-                  <p className="sign-team">工小湖技术研发团队</p>
-                  <p>2026年11月26日 修订并生效</p>
-                </div>
-              </section>
-
-              {/* ==================== 2. 工小湖隐私权政策 (#privacy-section) ==================== */}
-              <section
-                id="privacy-section"
-                className={`policy-section ${pageView === 'privacy' ? 'active' : ''}`}
-              >
-                <h1>工小湖隐私权政策</h1>
-
-                <ul>
-                  <li>
-                    <strong>生效日期</strong>：2026年11月26日
-                  </li>
-                  <li>
-                    <strong>上一次修订</strong>：2026年10月15日
-                  </li>
-                  <li>
-                    <strong>隐私设计准则</strong>：设备端本地沙盒处理 · TLS 1.3 官方直连 · 身份信息实时脱敏（On-Device PII Redaction）
-                  </li>
-                  <li>
-                    <strong>合规遵循基准</strong>：《中华人民共和国个人信息保护法》《中华人民共和国数据安全法》《中华人民共和国网络安全法》
-                  </li>
-                </ul>
-
-                <blockquote>
-                  <p>
-                    <strong>在工小湖，我们深知隐私是一项基本权利。</strong>
-                  </p>
-                  <p>
-                    当您使用工小湖管理课表、参与课堂互动或查阅实训参考时，您对我们寄予了信任。我们深感责任重大，因此在设计每一项功能之初，都将“<strong>设备端本地优先（On-Device First）</strong>”与“<strong>数据最小化（Data Minimization）</strong>”融入底层工程架构。
-                  </p>
-                  <p>
-                    本《隐私权政策》旨在用清晰、直白的语言向您说明：工小湖在运行过程中会接触哪些必要信息、我们如何确保您的敏感学业凭据留在您的设备本地，以及您如何随时导出、管理或一键彻底抹除自己的所有数据。
-                  </p>
-                </blockquote>
-
-                <h2>01. 我们处理的信息及设备端闭环机制</h2>
-                <p>
-                  我们严格遵循《个人信息保护法》的最小必要原则，仅在实现您所主动调用的课业功能时处理相关数据，且优先在您的移动设备本地完成运算与存储：
-                </p>
-
-                <h3>1.1 教务账号凭据与课表成绩数据（纯设备端本地处理）</h3>
-                <ul>
-                  <li>
-                    <strong>涉及的数据</strong>：您主动输入的教务系统学号、登录口令，以及校方教务网关返回的课程表、授课教师、教室地点、考试安排与成绩绩点（GPA）。
-                  </li>
-                  <li>
-                    <strong>我们如何保护</strong>：您的学号与密码仅在发起验证的瞬间于设备运行内存中加密组装，并<strong>点对点直连校方官方教务服务器</strong>完成认证；解析后的课表与成绩数据仅以加密形式保存在您 iOS / Android 设备的应用私有沙盒（Local Sandbox）内，供离线快速查阅。<strong>工小湖不设任何中心化云端服务器来收集、转存或查看您的教务密码与成绩档案。</strong>
-                  </li>
-                </ul>
-
-                <h3>1.2 雨课堂随堂互动、课件导出与题库回顾数据</h3>
-                <ul>
-                  <li>
-                    <strong>涉及的数据</strong>：雨课堂会话凭据（Token）、实时课堂课件流索引、随堂习题作答内容（单选/多选/投票/填空/主观题图片）、考勤签到参数、导出的课件文件及本地错题回顾记录。
-                  </li>
-                  <li>
-                    <strong>我们如何保护</strong>：客户端通过官方接口与雨课堂服务器建立直连会话；课堂临时考勤参数与作答缓冲在课程结束后即刻从内存中释放；您主动执行的“<strong>课堂课件一键导出</strong>”文档与“<strong>历史题目回顾 / 错题重练</strong>”记录均保存在您的设备本地存储中，完全由您本人掌控。
-                  </li>
-                </ul>
-
-                <h3>1.3 头歌（EduCoder）实训认证与关卡同步数据</h3>
-                <ul>
-                  <li>
-                    <strong>涉及的数据</strong>：您在绑定头歌账户时输入的手机号码、一次性短信验证码（SMS OTP）、会话凭据、实训课程作业列表、代码编辑内容及关卡评测状态。
-                  </li>
-                  <li>
-                    <strong>我们如何保护</strong>：一次性短信验证码仅用于向头歌官方认证接口换取登录会话，<strong>工小湖客户端绝不截留、持久化保存或上传您的短信验证码</strong>；在切换不同账号时，系统会自动清理并隔离旧账号的本地缓存，直接向官方服务端实时核验通关进度，防止跨账号数据混淆。
-                  </li>
-                </ul>
-
-                <h3>1.4 随堂习题与实训思路参考的身份脱敏机制</h3>
-                <ul>
-                  <li>
-                    <strong>涉及的数据</strong>：当您主动点击“随堂习题解析参考”、“头歌实训思路参考”、“连续执行模式”或使用“底部答疑检索栏”时所提交的题目文本、选项、代码片段及编译器报错日志。
-                  </li>
-                  <li>
-                    <strong>设备端实时脱敏（On-Device PII Redaction）</strong>：在发起题目解析或代码错误排查请求前，客户端会在您的设备本地自动执行<strong>个人身份信息剥离程序</strong>——<strong>仅提取纯粹的题目文本、代码结构与编译报错堆栈，绝不附带、绝不传输您的姓名、学号、手机号码、院系班级、账号凭据或设备硬件标识符</strong>。返回的解析与思路参考仅在您的设备屏幕实时呈现，绝不用于建立个人学业画像或用于任何商业广告用途。
-                  </li>
-                </ul>
-
-                <h2>02. 系统权限调用透明清单</h2>
-                <p>
-                  工小湖遵循 iOS 与 Android 平台严格的权限管理规范，坚持“<strong>仅在您主动操作时按需申请、拒绝权限不影响其他核心功能</strong>”，绝不在后台静默调用任何系统权限：
-                </p>
-
-                <div className="table-wrap">
-                  <table className="prohibit-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: '25%' }}>系统权限</th>
-                        <th style={{ width: '36%' }}>触发场景（仅限您主动触发）</th>
-                        <th>隐私安全边界</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          <strong>文件与照片访问</strong>
-                        </td>
-                        <td>
-                          当您主动点击“导出课堂课件至本地”或选择上传单张主观题作答图片时调用。
-                        </td>
-                        <td>
-                          利用系统原生文件选择器（System Picker）仅读写您当次指定的文件或图片，<strong>绝不扫描、遍历或上传您的私人相册与文档目录</strong>。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>日历（Calendar）</strong>
-                        </td>
-                        <td>
-                          当您主动开启“将课表或考试日程写入系统日历”功能时申请写入权限。
-                        </td>
-                        <td>
-                          仅向日历写入课程时间与教室提醒事项，<strong>绝不读取或收集您日历中已有的个人行程与隐私安排</strong>。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>剪贴板（Pasteboard）</strong>
-                        </td>
-                        <td>
-                          当您主动点击“复制参考代码”、“复制分享链接”或“复制课件地址”按钮时触发。
-                        </td>
-                        <td>
-                          仅在您点击复制按钮的瞬间执行单向写入操作，<strong>绝不在应用启动或切入前台时静默读取您剪贴板中的任何内容</strong>。
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <h2>03. 我们的四项隐私安全底线</h2>
-                <p>
-                  我们认为，最安全的数据就是我们从未收集的数据。为此，工小湖在架构层面确立并严格执行以下四项隐私承诺：
-                </p>
-
-                <div className="table-wrap">
-                  <table className="prohibit-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: '30%' }}>隐私承诺</th>
-                        <th>技术与架构保障措施</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          <strong>一、绝不触碰或存储明文密码</strong>
-                        </td>
-                        <td>
-                          不通过任何中间服务器截留、解密、记录或备份您在教务系统、雨课堂及头歌平台的登录密码与短信验证码。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>二、绝不进行学业画像或广告变现</strong>
-                        </td>
-                        <td>
-                          不收集师生的成绩分布、绩点排名、出勤记录或错题数据，不构建任何个人用户画像，更不会向任何第三方广告商出售或共享数据。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>三、绝不申请无关的敏感硬件权限</strong>
-                        </td>
-                        <td>
-                          永久禁止调用麦克风录音、读取通讯录联系人、后台调用摄像头或持续追踪设备的精确地理位置。
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>四、绝不跨应用追踪设备指纹</strong>
-                        </td>
-                        <td>
-                          不采集国际移动设备识别码（IMEI）、广告标识符（IDFA / OAID）或网卡物理地址（MAC）进行跨应用行为跟踪。
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <h2>04. 数据存储位置与保留期限</h2>
-                <p>
-                  4.1 <strong>设备端安全沙盒存储</strong>：您的离线课表缓存、错题重练记录及加密会话凭据，物理上仅存储在您个人手机操作系统的应用隔离沙盒内，受 iOS / Android 系统级安全容器与加密机制保护。
-                </p>
-                <p>
-                  4.2 <strong>瞬时内存即用即焚</strong>：课堂实时签到参数、一次性短信验证码及随堂习题解析过程中的临时上下文，仅在当次操作期间暂存于设备运行内存（RAM）中；操作完成或关闭页面后即刻自动释放销毁。
-                </p>
-
-                <h2>05. 您的数据控制权：管理、解绑与彻底抹除</h2>
-                <p>
-                  您对自己在工小湖内产生和缓存的一切信息拥有完整、直接的控制权：
-                </p>
-                <ul>
-                  <li>
-                    <strong>随时解绑与退出多平台账号</strong>：您可以随时在应用内“账号管理 / 切换账号”页面一键解绑或退出已关联的教务系统、雨课堂或头歌账户。退出后，对应的本地会话凭据将被立即清除。
-                  </li>
-                  <li>
-                    <strong>管理与清空题库回顾记录</strong>：您可以随时在“历史题目回顾 / 错题重练”页面单条移除或批量清空保存在本地的练习记录。
-                  </li>
-                  <li>
-                    <strong>一键抹除全部本地数据（恢复初始状态）</strong>：您可以随时前往应用“设置”，点击“<strong>清空全部本地数据</strong>”，或者直接从设备主屏幕卸载工小湖。系统将立即通过底层接口彻底擦除本地沙盒内的所有离线课表、绩点缓存、题库记录与会话凭据，不留任何残余副本。
-                  </li>
-                </ul>
-
-                <h2>06. 未成年人隐私保护</h2>
-                <p>
-                  工小湖主要面向高等院校在读本科生、研究生及教职员工提供服务。如果您是未满 18 周岁的大学新生，请在父母或其他法定监护人的陪同下阅读本《隐私权政策》，并在征得监护人同意后使用本应用。
-                </p>
-
-                <h2>07. 本政策的更新与联系我们</h2>
-                <p>
-                  7.1 <strong>政策更新通知</strong>：我们可能会随产品功能演进或法律法规要求适时修订本《隐私权政策》。未经您明确同意，我们不会削减您按照本政策所享有的权利。若有重大变更，我们会在应用内提供显著提示。
-                </p>
-                <p>
-                  7.2 <strong>隐私问题反馈</strong>：如果您对本《隐私权政策》或您的数据控制权有任何疑问、建议或合规咨询，欢迎随时通过应用内“关于与反馈”通道或官方开源仓库与我们联系，我们将在收到反馈后的 15 个工作日内予以回复。
-                </p>
-
-                <div className="sign-block">
-                  <p className="sign-team">工小湖技术研发团队 · 隐私与安全工程组</p>
-                  <p>2026年11月26日 修订并生效</p>
-                </div>
-              </section>
+                return (
+                  <>
+                    {renderPolicyDoc(TERMS_DOCUMENT)}
+                    {renderPolicyDoc(PRIVACY_DOCUMENT)}
+                  </>
+                );
+              })()}
             </div>
           </main>
         </div>
