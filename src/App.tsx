@@ -37,7 +37,6 @@ import {
   Play,
   QrCode,
   RefreshCw,
-  Share,
   Sparkles,
   Star,
   Tag,
@@ -1137,7 +1136,6 @@ function AppContent() {
   const [planVideoTime, setPlanVideoTime] = useState(0);
   const [planVideoDuration, setPlanVideoDuration] = useState(113.1);
   const [planVideoHover, setPlanVideoHover] = useState(false);
-  const [copiedVideoAnchor, setCopiedVideoAnchor] = useState(false);
   const [autoMutedByBrowser, setAutoMutedByBrowser] = useState(false);
 
   const formatVideoTime = (sec: number) => {
@@ -1192,7 +1190,7 @@ function AppContent() {
   };
 
   const scrollToAndPlayPlanVideo = useCallback(
-    (opts?: { copyLink?: boolean; updateHistory?: boolean }) => {
+    (opts?: { updateHistory?: boolean }) => {
       const shouldUpdateHistory = opts?.updateHistory ?? true;
       setPageView('plans');
       try {
@@ -1201,12 +1199,6 @@ function AppContent() {
           if (window.location.pathname + window.location.hash !== targetUrl) {
             window.history.pushState({ pageView: 'plans' }, '', targetUrl);
           }
-        }
-        if (opts?.copyLink) {
-          const shareUrl = `${window.location.origin}/plans#plan-video-preview`;
-          navigator.clipboard?.writeText(shareUrl);
-          setCopiedVideoAnchor(true);
-          window.setTimeout(() => setCopiedVideoAnchor(false), 2200);
         }
       } catch {
         // ignore
@@ -2505,33 +2497,6 @@ function AppContent() {
                 <p className="mt-2 sm:mt-2.5 text-[13.5px] sm:text-[15px] text-[#5E5E63] leading-relaxed">
                   实机演示免扫动态码进班、随堂参考与头歌实训通关全流程。
                 </p>
-                <div className="mt-3 flex items-center justify-center">
-                  <a
-                    href="/plans#plan-video-preview"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToAndPlayPlanVideo({ copyLink: true });
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 hover:bg-white text-[#5E5E63] hover:text-[#111215] border border-black/[0.06] text-[11.5px] sm:text-[12px] font-medium transition-all cursor-pointer"
-                  >
-                    {copiedVideoAnchor ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-[#1D9E53]" />
-                        <span className="text-[#1D9E53] font-semibold">
-                          已复制直达播放链接
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Share className="w-3 h-3" />
-                        <span>分享视频直达链接</span>
-                        <span className="font-mono text-[11px] text-[#86868B]">
-                          #plan-video-preview
-                        </span>
-                      </>
-                    )}
-                  </a>
-                </div>
               </div>
 
               {/* Craft.do Warm Bento Showcase Frame */}
