@@ -29,9 +29,12 @@ import {
   Github,
   GraduationCap,
   History,
+  Maximize2,
   Menu,
   Navigation,
   Package,
+  Pause,
+  Play,
   QrCode,
   RefreshCw,
   Share,
@@ -39,6 +42,8 @@ import {
   Star,
   Tag,
   User,
+  Volume2,
+  VolumeX,
   X
 } from 'lucide-react';
 
@@ -55,6 +60,7 @@ const SHOP_PROMOTE_URL = 'https://shop.jiclub.site/user/agent/promote';
 const SHOP_SESSION_API = 'https://shop.jiclub.site/api/gongxiaohu/shopSession';
 const SHOP_CHANNEL_IMAGE_URL =
   'https://wework.qpic.cn/wwpic3az/293176_jW9PC57HTTWfUfS_1791909756/0';
+const PLAN_BENEFITS_VIDEO_URL = '/assets/plan-benefits-preview.mp4';
 const RELEASES_CACHE_KEY = 'gxh_github_releases_cache_v1';
 
 interface ShopUser {
@@ -1020,8 +1026,31 @@ function getPathForView(view: PageView): string {
   }
 }
 
+function isVideoPreviewAnchorInUrl(): boolean {
+  try {
+    const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (
+      hash === 'plan-video-preview' ||
+      hash === 'video' ||
+      hash === 'plans-video' ||
+      hash === 'preview-video'
+    ) {
+      return true;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const v = (params.get('video') || params.get('autoplay') || '').toLowerCase();
+    return v === '1' || v === 'true' || v === 'preview';
+  } catch {
+    return false;
+  }
+}
+
 function getInitialView(): PageView {
   try {
+    if (isVideoPreviewAnchorInUrl()) {
+      return 'plans';
+    }
+
     const rawPath = window.location.pathname.replace(/\/+$/, '').toLowerCase();
     if (
       rawPath === '/plans' ||
@@ -1100,6 +1129,114 @@ function AppContent() {
     EMPTY_SHOP_COMPARE_DATA
   );
   const [openPlanFaqIdx, setOpenPlanFaqIdx] = useState<number | null>(0);
+
+  // Bespoke Apple/Craft Video Player state
+  const planVideoRef = useRef<HTMLVideoElement>(null);
+  const [planVideoPlaying, setPlanVideoPlaying] = useState(false);
+  const [planVideoMuted, setPlanVideoMuted] = useState(false);
+  const [planVideoTime, setPlanVideoTime] = useState(0);
+  const [planVideoDuration, setPlanVideoDuration] = useState(113.1);
+  const [planVideoHover, setPlanVideoHover] = useState(false);
+  const [copiedVideoAnchor, setCopiedVideoAnchor] = useState(false);
+  const [autoMutedByBrowser, setAutoMutedByBrowser] = useState(false);
+
+  const formatVideoTime = (sec: number) => {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  const togglePlanVideoPlay = () => {
+    const v = planVideoRef.current;
+    if (!v) return;
+    if (v.paused) {
+      void v.play().catch(() => {});
+    } else {
+      v.pause();
+    }
+  };
+
+  const togglePlanVideoMute = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const v = planVideoRef.current;
+    if (!v) return;
+    v.muted = !v.muted;
+    setPlanVideoMuted(v.muted);
+    if (!v.muted) {
+      setAutoMutedByBrowser(false);
+    }
+  };
+
+  const handlePlanVideoSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const v = planVideoRef.current;
+    if (!v || !planVideoDuration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    v.currentTime = ratio * planVideoDuration;
+    setPlanVideoTime(v.currentTime);
+  };
+
+  const handlePlanVideoFullscreen = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const v = planVideoRef.current as (HTMLVideoElement & {
+      webkitEnterFullscreen?: () => void;
+    }) | null;
+    if (!v) return;
+    if (v.requestFullscreen) {
+      void v.requestFullscreen().catch(() => {});
+    } else if (v.webkitEnterFullscreen) {
+      v.webkitEnterFullscreen();
+    }
+  };
+
+  const scrollToAndPlayPlanVideo = useCallback(
+    (opts?: { copyLink?: boolean; updateHistory?: boolean }) => {
+      const shouldUpdateHistory = opts?.updateHistory ?? true;
+      setPageView('plans');
+      try {
+        if (shouldUpdateHistory) {
+          const targetUrl = '/plans#plan-video-preview';
+          if (window.location.pathname + window.location.hash !== targetUrl) {
+            window.history.pushState({ pageView: 'plans' }, '', targetUrl);
+          }
+        }
+        if (opts?.copyLink) {
+          const shareUrl = `${window.location.origin}/plans#plan-video-preview`;
+          navigator.clipboard?.writeText(shareUrl);
+          setCopiedVideoAnchor(true);
+          window.setTimeout(() => setCopiedVideoAnchor(false), 2200);
+        }
+      } catch {
+        // ignore
+      }
+
+      const attemptScrollAndPlay = () => {
+        const sectionEl = document.getElementById('plan-video-preview');
+        if (sectionEl) {
+          sectionEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        const v = planVideoRef.current;
+        if (!v) return;
+        v.play()
+          .then(() => {
+            setAutoMutedByBrowser(false);
+          })
+          .catch(() => {
+            // Browser policy blocked unmuted autoplay on cold link open -> fallback to muted autoplay immediately
+            v.muted = true;
+            setPlanVideoMuted(true);
+            setAutoMutedByBrowser(true);
+            void v.play().catch(() => {});
+          });
+      };
+
+      attemptScrollAndPlay();
+      window.setTimeout(attemptScrollAndPlay, 180);
+    },
+    []
+  );
 
   // Cross-subdomain Shop SSO state (.jiclub.site shared USER_SESSION cookie)
   const [shopUser, setShopUser] = useState<ShopUser | null>(null);
@@ -1294,10 +1431,10 @@ function AppContent() {
         }
       }
 
-      // 3. Fallback to /api/content if both direct GitHub API and /api/releases are unreachable on mobile carrier
+      // 3. Fallback to /content.json if both direct GitHub API and /api/releases are unreachable on mobile carrier
       if (parsedLogs.length === 0) {
         try {
-          const contentRes = await fetch(`/api/content?_t=${bust}`, {
+          const contentRes = await fetch(`/content.json?_t=${bust}`, {
             cache: 'no-store'
           });
           const contentType = contentRes.headers.get('content-type') || '';
@@ -1354,15 +1491,29 @@ function AppContent() {
 
   // Sync clean URL path on mount and support browser back/forward navigation across /plans, /store, /releases, /terms, /privacy
   useEffect(() => {
+    const hasVideoAnchor = isVideoPreviewAnchorInUrl();
     try {
       const initial = getInitialView();
       const expectedPath = getPathForView(initial);
-      if (window.location.pathname !== expectedPath) {
-        window.history.replaceState({ pageView: initial }, '', expectedPath);
+      const targetUrl = hasVideoAnchor
+        ? `${expectedPath}#plan-video-preview`
+        : `${expectedPath}${window.location.hash || ''}`;
+      if (window.location.pathname + window.location.hash !== targetUrl) {
+        window.history.replaceState({ pageView: initial }, '', targetUrl);
       }
     } catch {
       // ignore
     }
+
+    if (hasVideoAnchor) {
+      scrollToAndPlayPlanVideo({ updateHistory: false });
+    }
+
+    const onHashChange = () => {
+      if (isVideoPreviewAnchorInUrl()) {
+        scrollToAndPlayPlanVideo({ updateHistory: false });
+      }
+    };
 
     const onPopState = (e: PopStateEvent) => {
       const stateView = e.state?.pageView as PageView | undefined;
@@ -1378,13 +1529,19 @@ function AppContent() {
       } else {
         setPageView(getInitialView());
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (isVideoPreviewAnchorInUrl()) {
+        scrollToAndPlayPlanVideo({ updateHistory: false });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     };
     window.addEventListener('popstate', onPopState);
+    window.addEventListener('hashchange', onHashChange);
     return () => {
       window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('hashchange', onHashChange);
     };
-  }, []);
+  }, [scrollToAndPlayPlanVideo]);
 
   const openStorePage = () => {
     previousMainViewRef.current = 'store';
@@ -2141,6 +2298,16 @@ function AppContent() {
                 >
                   比较方案
                 </button>
+                <a
+                  href="/plans#plan-video-preview"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToAndPlayPlanVideo();
+                  }}
+                  className="hover:text-black transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  权益预览
+                </a>
                 <button
                   type="button"
                   onClick={() => scrollToSection('plan-value-overview')}
@@ -2226,6 +2393,21 @@ function AppContent() {
                 <p className="mt-2.5 sm:mt-3 text-[13.5px] sm:text-[15.5px] text-[#5E5E63] leading-relaxed">
                   解除所有限制，让工小湖成为你每天的校园效率搭档。
                 </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <a
+                    href="/plans#plan-video-preview"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToAndPlayPlanVideo();
+                    }}
+                    className="group inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full bg-white hover:bg-[#141416] text-[#141416] hover:text-white border border-black/[0.07] shadow-[0_6px_18px_-6px_rgba(16,24,40,0.08)] text-[12.5px] sm:text-[13px] font-semibold transition-all duration-200 cursor-pointer"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-[#141416] group-hover:bg-white text-white group-hover:text-[#141416] inline-flex items-center justify-center transition-colors">
+                      <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
+                    </span>
+                    <span>观看权益实机演示</span>
+                  </a>
+                </div>
               </div>
 
               <motion.div
@@ -2296,6 +2478,214 @@ function AppContent() {
                   </div>
                 )}
               </motion.div>
+            </motion.section>
+
+            {/* ==================== 1.5 CRAFT.DO BESPOKE INTERACTIVE VIDEO SHOWCASE ==================== */}
+            <motion.section
+              id="plan-video-preview"
+              initial={{ opacity: 0, y: 22 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-40px' }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full scroll-mt-20"
+            >
+              <div className="text-center max-w-xl mx-auto px-2">
+                <a
+                  href="/plans#plan-video-preview"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    scrollToAndPlayPlanVideo();
+                  }}
+                  className="inline-block group cursor-pointer"
+                >
+                  <h2 className="font-craft-serif text-[28px] sm:text-[40px] md:text-[46px] font-medium text-[#111215] tracking-tight leading-[1.15] group-hover:opacity-80 transition-opacity">
+                    权益预览。
+                  </h2>
+                </a>
+                <p className="mt-2 sm:mt-2.5 text-[13.5px] sm:text-[15px] text-[#5E5E63] leading-relaxed">
+                  实机演示免扫动态码进班、随堂参考与头歌实训通关全流程。
+                </p>
+                <div className="mt-3 flex items-center justify-center">
+                  <a
+                    href="/plans#plan-video-preview"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToAndPlayPlanVideo({ copyLink: true });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 hover:bg-white text-[#5E5E63] hover:text-[#111215] border border-black/[0.06] text-[11.5px] sm:text-[12px] font-medium transition-all cursor-pointer"
+                  >
+                    {copiedVideoAnchor ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#1D9E53]" />
+                        <span className="text-[#1D9E53] font-semibold">
+                          已复制直达播放链接
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Share className="w-3 h-3" />
+                        <span>分享视频直达链接</span>
+                        <span className="font-mono text-[11px] text-[#86868B]">
+                          #plan-video-preview
+                        </span>
+                      </>
+                    )}
+                  </a>
+                </div>
+              </div>
+
+              {/* Craft.do Warm Bento Showcase Frame */}
+              <div className="mt-6 sm:mt-8 rounded-[24px] sm:rounded-[34px] bg-gradient-to-b from-[#EAE5DA] via-[#F2EFE8] to-[#FFFFFF] p-2 sm:p-4 md:p-5 border border-black/[0.06] shadow-[0_22px_55px_-16px_rgba(16,24,40,0.08)]">
+                <div
+                  onClick={togglePlanVideoPlay}
+                  onMouseEnter={() => setPlanVideoHover(true)}
+                  onMouseLeave={() => setPlanVideoHover(false)}
+                  className="group relative w-full aspect-[720/406] rounded-[18px] sm:rounded-[24px] overflow-hidden bg-[#0E0F12] shadow-[0_14px_36px_-10px_rgba(0,0,0,0.28)] cursor-pointer select-none"
+                >
+                  <video
+                    ref={planVideoRef}
+                    src={PLAN_BENEFITS_VIDEO_URL}
+                    playsInline
+                    preload="metadata"
+                    onPlay={() => setPlanVideoPlaying(true)}
+                    onPause={() => setPlanVideoPlaying(false)}
+                    onEnded={() => setPlanVideoPlaying(false)}
+                    onLoadedMetadata={(e) => {
+                      const dur = e.currentTarget.duration;
+                      if (Number.isFinite(dur) && dur > 0) {
+                        setPlanVideoDuration(dur);
+                      }
+                    }}
+                    onTimeUpdate={(e) => {
+                      setPlanVideoTime(e.currentTarget.currentTime);
+                    }}
+                    className="w-full h-full object-cover block"
+                  />
+
+                  {/* One-tap Unmute pill when external anchor link auto-played muted due to browser policy */}
+                  {planVideoPlaying && planVideoMuted && autoMutedByBrowser && (
+                    <button
+                      type="button"
+                      onClick={togglePlanVideoMute}
+                      className="absolute top-3 right-3 z-20 px-3 py-1.5 rounded-full bg-[#141416]/85 hover:bg-[#141416] backdrop-blur-xl border border-white/15 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shadow-lg cursor-pointer transition-transform active:scale-95"
+                    >
+                      <VolumeX className="w-3.5 h-3.5 text-[#F5D08A]" />
+                      <span>点击开启声音</span>
+                    </button>
+                  )}
+
+                  {/* Subtle vignette when paused */}
+                  <div
+                    className={`absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent transition-opacity duration-300 pointer-events-none ${
+                      planVideoPlaying && !planVideoHover ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  />
+
+                  {/* Center Frosted Glass Play Button when paused */}
+                  <AnimatePresence>
+                    {!planVideoPlaying && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.88 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.92 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                      >
+                        <div className="px-5 sm:px-6 py-3 sm:py-3.5 rounded-full bg-white/92 backdrop-blur-xl text-[#111215] shadow-[0_16px_40px_rgba(0,0,0,0.32)] border border-white flex items-center gap-2.5 transition-transform duration-300 group-hover:scale-105">
+                          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#111215] text-white flex items-center justify-center">
+                            <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current ml-0.5" />
+                          </span>
+                          <span className="text-[13px] sm:text-[14px] font-bold tracking-tight pr-1">
+                            观看实机演示
+                          </span>
+                          <span className="text-[11.5px] sm:text-[12px] font-mono text-[#6E6E73]">
+                            {formatVideoTime(planVideoDuration)}
+                          </span>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Custom Apple / Craft Floating Glass Control Dock */}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className={`absolute inset-x-2.5 sm:inset-x-4 bottom-2.5 sm:bottom-4 transition-all duration-300 ${
+                      !planVideoPlaying || planVideoHover
+                        ? 'opacity-100 translate-y-0'
+                        : 'opacity-0 translate-y-1 pointer-events-none sm:group-hover:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:pointer-events-auto'
+                    }`}
+                  >
+                    <div className="h-10 sm:h-11 px-3 sm:px-4 rounded-full bg-[#141416]/82 backdrop-blur-xl border border-white/14 shadow-[0_10px_30px_rgba(0,0,0,0.35)] flex items-center gap-2.5 sm:gap-3.5 text-white">
+                      {/* Play / Pause Button */}
+                      <button
+                        type="button"
+                        onClick={togglePlanVideoPlay}
+                        aria-label={planVideoPlaying ? '暂停' : '播放'}
+                        className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/22 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      >
+                        {planVideoPlaying ? (
+                          <Pause className="w-3.5 h-3.5 fill-current" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                        )}
+                      </button>
+
+                      {/* Current Time */}
+                      <span className="font-mono text-[11px] sm:text-[12px] text-white/90 tabular-nums shrink-0">
+                        {formatVideoTime(planVideoTime)}
+                      </span>
+
+                      {/* Interactive Scrubbing Timeline */}
+                      <div
+                        onClick={handlePlanVideoSeek}
+                        className="relative flex-1 h-5 flex items-center cursor-pointer group/bar"
+                      >
+                        <div className="w-full h-1.5 group-hover/bar:h-2 rounded-full bg-white/22 overflow-hidden transition-all">
+                          <div
+                            style={{
+                              width: `${
+                                planVideoDuration > 0
+                                  ? Math.min(100, (planVideoTime / planVideoDuration) * 100)
+                                  : 0
+                              }%`
+                            }}
+                            className="h-full bg-white rounded-full transition-[width] duration-100"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Total Duration */}
+                      <span className="font-mono text-[11px] sm:text-[12px] text-white/55 tabular-nums shrink-0">
+                        {formatVideoTime(planVideoDuration)}
+                      </span>
+
+                      {/* Mute / Unmute */}
+                      <button
+                        type="button"
+                        onClick={togglePlanVideoMute}
+                        aria-label={planVideoMuted ? '取消静音' : '静音'}
+                        className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      >
+                        {planVideoMuted ? (
+                          <VolumeX className="w-3.5 h-3.5 text-white/75" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5 text-white" />
+                        )}
+                      </button>
+
+                      {/* Fullscreen */}
+                      <button
+                        type="button"
+                        onClick={handlePlanVideoFullscreen}
+                        aria-label="全屏观看"
+                        className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5 text-white/90" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </motion.section>
 
             {/* ==================== 2. CRAFT.DO "价格亲民，功能强大" (Clean Editorial Typography, Zero Emojis, No Redundant Boxes) ==================== */}
