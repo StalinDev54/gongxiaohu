@@ -1130,13 +1130,53 @@ function AppContent() {
   const [openPlanFaqIdx, setOpenPlanFaqIdx] = useState<number | null>(0);
 
   // Bespoke Apple/Craft Video Player state
+  const PLAN_VIDEO_CONTROLS_AUTO_HIDE_MS = 2500;
   const planVideoRef = useRef<HTMLVideoElement>(null);
+  const planVideoHideTimerRef = useRef<number | null>(null);
   const [planVideoPlaying, setPlanVideoPlaying] = useState(false);
   const [planVideoMuted, setPlanVideoMuted] = useState(false);
   const [planVideoTime, setPlanVideoTime] = useState(0);
   const [planVideoDuration, setPlanVideoDuration] = useState(113.1);
-  const [planVideoHover, setPlanVideoHover] = useState(false);
+  const [planVideoControlsVisible, setPlanVideoControlsVisible] = useState(true);
   const [autoMutedByBrowser, setAutoMutedByBrowser] = useState(false);
+
+  const clearPlanVideoHideTimer = useCallback(() => {
+    if (planVideoHideTimerRef.current !== null) {
+      window.clearTimeout(planVideoHideTimerRef.current);
+      planVideoHideTimerRef.current = null;
+    }
+  }, []);
+
+  /**
+   * 播放期间延时自动隐藏控制条，避免持续遮挡视频画面
+   */
+  const scheduleHidePlanVideoControls = useCallback(() => {
+    clearPlanVideoHideTimer();
+    planVideoHideTimerRef.current = window.setTimeout(() => {
+      const v = planVideoRef.current;
+      if (v && !v.paused && !v.ended) {
+        setPlanVideoControlsVisible(false);
+      }
+      planVideoHideTimerRef.current = null;
+    }, PLAN_VIDEO_CONTROLS_AUTO_HIDE_MS);
+  }, [clearPlanVideoHideTimer]);
+
+  /**
+   * 唤起控制条；若正在播放则重新开始自动隐藏倒计时
+   */
+  const showPlanVideoControls = useCallback(() => {
+    setPlanVideoControlsVisible(true);
+    const v = planVideoRef.current;
+    if (v && !v.paused && !v.ended) {
+      scheduleHidePlanVideoControls();
+    } else {
+      clearPlanVideoHideTimer();
+    }
+  }, [clearPlanVideoHideTimer, scheduleHidePlanVideoControls]);
+
+  useEffect(() => {
+    return () => clearPlanVideoHideTimer();
+  }, [clearPlanVideoHideTimer]);
 
   const formatVideoTime = (sec: number) => {
     if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -1155,6 +1195,24 @@ function AppContent() {
     }
   };
 
+  /**
+   * 点击视频画面：暂停状态下直接播放；播放状态下切换控制条显隐
+   */
+  const handlePlanVideoSurfaceClick = () => {
+    const v = planVideoRef.current;
+    if (!v) return;
+    if (v.paused || v.ended) {
+      void v.play().catch(() => {});
+      return;
+    }
+    if (planVideoControlsVisible) {
+      clearPlanVideoHideTimer();
+      setPlanVideoControlsVisible(false);
+    } else {
+      showPlanVideoControls();
+    }
+  };
+
   const togglePlanVideoMute = (e: React.MouseEvent) => {
     e.stopPropagation();
     const v = planVideoRef.current;
@@ -1164,6 +1222,7 @@ function AppContent() {
     if (!v.muted) {
       setAutoMutedByBrowser(false);
     }
+    showPlanVideoControls();
   };
 
   const handlePlanVideoSeek = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -1174,6 +1233,7 @@ function AppContent() {
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     v.currentTime = ratio * planVideoDuration;
     setPlanVideoTime(v.currentTime);
+    showPlanVideoControls();
   };
 
   const handlePlanVideoFullscreen = (e: React.MouseEvent) => {
@@ -2502,9 +2562,7 @@ function AppContent() {
               {/* Craft.do Warm Bento Showcase Frame */}
               <div className="mt-6 sm:mt-8 rounded-[24px] sm:rounded-[34px] bg-gradient-to-b from-[#EAE5DA] via-[#F2EFE8] to-[#FFFFFF] p-2 sm:p-4 md:p-5 border border-black/[0.06] shadow-[0_22px_55px_-16px_rgba(16,24,40,0.08)]">
                 <div
-                  onClick={togglePlanVideoPlay}
-                  onMouseEnter={() => setPlanVideoHover(true)}
-                  onMouseLeave={() => setPlanVideoHover(false)}
+                  onClick={handlePlanVideoSurfaceClick}
                   className="group relative w-full aspect-[720/406] rounded-[18px] sm:rounded-[24px] overflow-hidden bg-[#0E0F12] shadow-[0_14px_36px_-10px_rgba(0,0,0,0.28)] cursor-pointer select-none"
                 >
                   <video
@@ -2512,9 +2570,20 @@ function AppContent() {
                     src={PLAN_BENEFITS_VIDEO_URL}
                     playsInline
                     preload="metadata"
-                    onPlay={() => setPlanVideoPlaying(true)}
-                    onPause={() => setPlanVideoPlaying(false)}
-                    onEnded={() => setPlanVideoPlaying(false)}
+                    onPlay={() => {
+                      setPlanVideoPlaying(true);
+                      scheduleHidePlanVideoControls();
+                    }}
+                    onPause={() => {
+                      setPlanVideoPlaying(false);
+                      clearPlanVideoHideTimer();
+                      setPlanVideoControlsVisible(true);
+                    }}
+                    onEnded={() => {
+                      setPlanVideoPlaying(false);
+                      clearPlanVideoHideTimer();
+                      setPlanVideoControlsVisible(true);
+                    }}
                     onLoadedMetadata={(e) => {
                       const dur = e.currentTarget.duration;
                       if (Number.isFinite(dur) && dur > 0) {
@@ -2539,10 +2608,10 @@ function AppContent() {
                     </button>
                   )}
 
-                  {/* Subtle vignette when paused */}
+                  {/* Subtle vignette when paused or controls visible */}
                   <div
                     className={`absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent transition-opacity duration-300 pointer-events-none ${
-                      planVideoPlaying && !planVideoHover ? 'opacity-0' : 'opacity-100'
+                      planVideoPlaying && !planVideoControlsVisible ? 'opacity-0' : 'opacity-100'
                     }`}
                   />
 
@@ -2573,11 +2642,14 @@ function AppContent() {
 
                   {/* Custom Apple / Craft Floating Glass Control Dock */}
                   <div
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      showPlanVideoControls();
+                    }}
                     className={`absolute inset-x-2.5 sm:inset-x-4 bottom-2.5 sm:bottom-4 transition-all duration-300 ${
-                      !planVideoPlaying || planVideoHover
+                      !planVideoPlaying || planVideoControlsVisible
                         ? 'opacity-100 translate-y-0'
-                        : 'opacity-0 translate-y-1 pointer-events-none sm:group-hover:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:pointer-events-auto'
+                        : 'opacity-0 translate-y-1 pointer-events-none'
                     }`}
                   >
                     <div className="h-10 sm:h-11 px-3 sm:px-4 rounded-full bg-[#141416]/82 backdrop-blur-xl border border-white/14 shadow-[0_10px_30px_rgba(0,0,0,0.35)] flex items-center gap-2.5 sm:gap-3.5 text-white">
